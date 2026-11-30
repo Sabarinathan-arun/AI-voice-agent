@@ -270,11 +270,16 @@ $('clearform').onclick = () => {
   $('business_name').focus();
 };
 
-$('setup').onsubmit = async (e) => {
-  e.preventDefault();
+/* Save the setup form as it is on screen (business details, language and the chosen agent). */
+function saveSetup() {
   const body = {voice: selectedVoice()};
   for (const k of FIELDS) body[k] = $(k).value.trim();
-  const res = await api('/setup', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  return api('/setup', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+}
+
+$('setup').onsubmit = async (e) => {
+  e.preventDefault();
+  const res = await saveSetup();
   if (!res.ok) return msg('setupmsg', await errText(res));
   msg('setupmsg', 'Saved.', true); render(await res.json());
 };
@@ -309,6 +314,9 @@ $('copylink').onclick = async () => {
 $('start').onclick = async () => {
   if (!confirm('Start calling all leads now? Setup and leads cannot be changed afterwards.')) return;
   $('start').disabled = true;
+  // Calls use what's on screen, even if "Save" wasn't clicked after choosing the agent or editing the setup.
+  const saved = await saveSetup();
+  if (!saved.ok) { $('start').disabled = false; return msg('startmsg', await errText(saved)); }
   const res = await api('/start', {method: 'POST'});
   if (!res.ok) { $('start').disabled = false; return msg('startmsg', await errText(res)); }
   $('startmsg').textContent = ''; render(await res.json());
