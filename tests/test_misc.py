@@ -41,9 +41,9 @@ def test_agent_payload_from_customer_details(settings):
     # Sarvam detects the language the customer speaks, so the call can follow them.
     assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == ("sarvam", "saaras:v3", "unknown")
     prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
-    assert "Your name is Kajal" in prompt and "everyday spoken Hindi" in prompt
-    for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "Start the call in Hindi",
-                 "{{customer_name}}", "{{customer_details}}", "listen first", "AI assistant calling for Acme"):
+    assert "You are Kajal" in prompt and "natural Hinglish" in prompt
+    for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "Start in Hindi",
+                 "{{customer_name}}", "{{customer_details}}", "Listen first", "AI assistant calling for Acme"):
         assert text in prompt
     campaign["welcome_message"] = ""
     assert build_agent_payload(settings.bolna_agent_template, campaign, None)["agent_config"][
@@ -158,9 +158,9 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
                 "sarvam", "saaras:v3", "unknown")
             assert "multilingual" not in transcriber and "multilingual" not in synth
             assert "high_vad_sensitivity" not in transcriber
-            assert f"Start the call in {language}" in prompt and "your voice follows automatically" in prompt
+            assert f"Start in {language}" in prompt and "Your voice follows" in prompt
             assert "switch_language" not in prompt
-            assert "own script" in prompt and "English letters" in prompt
+            assert "in their script" in prompt and "English letters" in prompt
             # Switching off: fixed language, Deepgram for English and Sarvam for Indian languages.
             fixed = build_agent_payload(settings.bolna_agent_template, {**base, "language": language}, None,
                                         voices[voice_id], auto_language=False)
@@ -401,7 +401,7 @@ def test_call_extractor_request_and_failures(monkeypatch):
 
 
 # Words only found in one language's guide: each prompt must have its own and none of the others'.
-MARKERS = {"English": "natural Indian English", "Hindi": "everyday spoken Hindi", "Tamil": "Chennai-style",
+MARKERS = {"English": "everyday Indian English", "Hindi": "natural Hinglish", "Tamil": "Chennai-style",
            "Telugu": "Hyderabad-style", "Kannada": "Bengaluru-style"}
 NATIVE = {"Hindi": ("हाँ जी", "बोल रहा हूँ", "{{customer_name}} जी"),
           "Tamil": ("சொல்லுங்க", "பேசுறேன்", "இருக்கு"),
@@ -425,11 +425,11 @@ def test_each_language_gets_only_its_own_native_guide():
             for phrase in NATIVE[language]:
                 assert phrase in prompt, (language, phrase)
             # Greeting, offer with an objection, and closing examples, with this campaign's names filled in.
-            assert "- Greeting:" in prompt and "Offer and objection:" in prompt and "- Closing:" in prompt
+            assert "- Greeting:" in prompt and "Objection:" in prompt and "- Closing:" in prompt
             assert "<NAME>" not in prompt and "<BUSINESS>" not in prompt and "Arjun" in prompt
             assert "Sri Solar" in prompt and "3kW rooftop" in prompt and "Book a visit" in prompt
-            assert "show the style only" in prompt  # example lines carry no facts
-            assert ("reply in it from then on" in prompt) == switching
+            assert "examples show style only" in prompt  # example lines carry no facts
+            assert ("continue in it the everyday local way" in prompt) == switching
             assert len(prompt.encode()) < 8000, (language, len(prompt.encode()))  # concise: low token cost
         if language != "English":  # English words stay in English letters so they're spoken as English
             assert "English letters" in prompt and "sir" in prompt
@@ -484,23 +484,27 @@ def test_every_language_gets_the_listening_and_interruption_rules():
     campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
     for language in LANGUAGES:
         prompt = build_system_prompt({**campaign, "language": language}, "Arjun", True)
-        for rule in ("speech-to-text", "can you say that again", "Never repeat your greeting",
+        for rule in ("speech-to-text", "can you say that again", "Never repeat your greeting", "still talking",
                      "After you ask a question, stop", "under about 25 words", "your speech is cut off",
-                     "Do not restart or repeat the sentence", "reply to exactly what the customer just said",
-                     "How the call flows", "don't keep talking"):
+                     "Never stop dead", "Don't repeat the cut-off sentence", "reply to exactly what they just said",
+                     "How the call flows", "don't keep talking",
+                     # human-like: emotions, rhythm, natural imperfections without breath sounds or mistakes
+                     "warm when greeting", "calm and understanding with", "a little excited about benefits",
+                     "reassuring about worries", "Mix short and longer sentences", "rephrasing", "never stuttering",
+                     "*breathes*", "make the voice pause"):
             assert rule in prompt, (language, rule)
         # Listening rules come before the business details, where the AI weighs them most.
-        assert prompt.index("listen first") < prompt.index("## About the business")
+        assert prompt.index("Listen first") < prompt.index("## About the business")
 
 
 def test_indian_languages_use_their_own_respect_words_and_bridges():
     import re
     from app.languages import GUIDES
-    bridges = {"English": "Oh, sure, go ahead", "Hindi": "अच्छा अच्छा, बताइए", "Tamil": "ஆமாங்க, சொல்லுங்க",
+    bridges = {"English": "Oh, sure, go ahead", "Hindi": "हाँ जी, बोलिए", "Tamil": "ஆமாங்க, சொல்லுங்க",
                "Telugu": "అవునండి, చెప్పండి", "Kannada": "ಹೌದು ಹೌದು, ಹೇಳಿ"}
     for language, guide in GUIDES.items():
-        assert bridges[language] in guide and "Coming back to your point" in guide, language
+        assert bridges[language] in guide and "Coming back:" in guide, language
         if language != "English":
             # "sir"/"madam" only appear in the rule telling the agent not to say them (Tamil voice says "saar").
-            assert 'Don\'t say "sir" or "madam"' in guide, language
+            assert 'No "sir/madam"' in guide, language
             assert len(re.findall(r"\bsir\b", guide)) == 1, language
