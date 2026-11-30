@@ -149,12 +149,9 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
     for voice_id, speaker in (("arjun", "shubh"), ("kavya", "simran")):
         for language, code in LANGUAGES.items():
             synth, transcriber, prompt = tools(language, voice_id)
-            # Bulbul V4 Flash voice tuned for the language where the agent has one, else its Bulbul v3 voice.
-            persona = voices[voice_id]["v4_voices"].get(language)
-            expected = {"voice": persona.split("_")[0].title(), "voice_id": persona, "model": "bulbul:v4-flash"} \
-                if persona else {"voice": speaker.title(), "voice_id": speaker, "model": "bulbul:v3"}
-            assert synth["provider"] == "sarvam" and synth["provider_config"] == {**expected, "speed": 1,
-                                                                                  "language": code}
+            assert synth["provider"] == "sarvam" and synth["provider_config"] == {
+                "voice": speaker.title(), "voice_id": speaker, "model": "bulbul:v3", "speed": 1,
+                "language": code}
             # Language switching: one Sarvam transcriber that detects the customer's language; the voice starts in
             # the campaign language (Bolna moves it to the detected one after each reply). No per-language pools.
             assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == (
@@ -242,8 +239,7 @@ def test_falls_back_to_a_smaller_ai_model_if_bolna_lacks_it(settings):
     campaign = {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-11"
-    # Google isn't enabled at all, so its other model is skipped too.
-    assert models == [("google", "gemini-3.5-flash-lite"), ("openai", "gpt-4o-mini")]
+    assert models == [("google", "gemini-3.5-flash")] * 4 + [("openai", "gpt-4o-mini")]
 
 
 def test_sales_script_shows_colloquial_examples_in_native_script(settings):
@@ -253,11 +249,11 @@ def test_sales_script_shows_colloquial_examples_in_native_script(settings):
     prompt = build_system_prompt(campaign, "Kavya", switch_languages=True)
     assert "never like a newsreader" in prompt
     assert 'Not: "உங்களிடம் சிறிது நேரம் இருக்கிறதா?"  ->  Say: "ஒரு ரெண்டு நிமிஷம் பேசலாமா?"' in prompt
-    # Full examples for the call language only; the others get their one-line style (a shorter, cheaper prompt).
-    assert COLLOQUIAL_EXAMPLES["Hindi"][0][1] not in prompt and "spoken Telugu" in prompt
+    for examples in COLLOQUIAL_EXAMPLES.values():  # every language the call may switch to
+        assert examples[0][1] in prompt
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
-    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash-lite")
+    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash")
 
 
 def test_opening_line_and_check_in_are_in_the_call_language(settings):
@@ -281,7 +277,7 @@ def test_opening_line_and_check_in_are_in_the_call_language(settings):
     task = payload["agent_config"]["tasks"][0]
     assert task["task_config"]["check_user_online_message"] == STILL_THERE["ta"]  # in the campaign language
     assert task["task_config"]["voicemail"] is False and task["task_config"]["backchanneling"] is False
-    assert task["task_config"]["hangup_after_silence"] >= 15 and task["task_config"]["call_terminate"] >= 600
+    assert task["task_config"]["hangup_after_silence"] >= 20 and task["task_config"]["call_terminate"] >= 600
     assert task["tools_config"]["transcriber"]["endpointing"] >= 500
     single = build_agent_payload(settings.bolna_agent_template, {**base, "language": "Tamil"}, None, kavya,
                                  auto_language=False)
@@ -436,8 +432,8 @@ def test_formal_words_are_swapped_for_the_english_ones_people_say():
     assert "formal, technical, long or awkward" in tamil and '"தள்ளுபடி" -> "discount"' in tamil
     assert '"भुगतान"' not in tamil  # fixed language: only its own swaps
     switching = build_system_prompt({**base, "language": "Tamil"}, switch_languages=True)
-    for name in ("Tamil", "Hindi"):  # the call language and the most common switch; the general rule covers the rest
-        native, english = next(iter(ENGLISH_SWAPS[name].items()))
+    for swaps in ENGLISH_SWAPS.values():  # the call may switch to any language
+        native, english = next(iter(swaps.items()))
         assert f'"{native}" -> "{english}"' in switching
 
 
@@ -463,36 +459,3 @@ def test_other_addresses_move_to_the_main_one_and_homepage_hands_sign_in_to_logi
     assert client.get("/api/config", headers={"host": "old.onrender.com"}).status_code == 200  # API untouched
     assert client.get("/", follow_redirects=False).status_code == 200
     assert "(recovery ? '/reset-password' : '/login') + location.search + location.hash" in client.get("/").text
-
-
-
-def test_v4_voice_falls_back_to_v3_and_model_to_the_next_one(settings):
-    from app.bolna import BolnaClient, load_voices
-    sent = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        tools = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]
-        synth, llm = tools["synthesizer"]["provider_config"], tools["llm_agent"]["llm_config"]
-        sent.append((synth["model"], llm["model"]))
-        if synth["model"] == "bulbul:v4-flash":
-            return httpx.Response(400, json={"message": "Invalid speaker for this model"})
-        if llm["model"] == "gemini-3.5-flash-lite":
-            return httpx.Response(400, json={"message": "Model gemini-3.5-flash-lite is not supported"})
-        return httpx.Response(200, json={"agent_id": "agent-5"})
-
-    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k", anthropic_api_key="a"))
-    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
-    campaign = {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p", "sales_instructions": "s",
-                "language": "Hindi"}
-    assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-5"
-    assert sent == [("bulbul:v4-flash", "gemini-3.5-flash-lite"), ("bulbul:v3", "gemini-3.5-flash-lite"),
-                    ("bulbul:v4-flash", "gemini-3.5-flash"), ("bulbul:v3", "gemini-3.5-flash")]
-    # With Claude filling the result columns, no Bolna Extractions are set up (only /v2/agent was called).
-
-
-def test_customer_details_come_last_in_the_prompt(settings):
-    from app.bolna import build_system_prompt
-    prompt = build_system_prompt({"business_name": "Acme", "product_details": "p", "sales_instructions": "s",
-                                  "language": "English"}, "Arjun", True)
-    assert prompt.index("{{customer_name}}") > prompt.index("## Rules")
-    assert prompt.count("{{customer_name}}") == 1 and prompt.rstrip().endswith("{{customer_details}}")

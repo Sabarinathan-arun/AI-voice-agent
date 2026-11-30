@@ -14,7 +14,7 @@
             "llm_config": {
               "provider": "google",
               "family": "google",
-              "model": "gemini-3.5-flash-lite",
+              "model": "gemini-3.5-flash",
               "max_tokens": 150,
               "temperature": 0.7,
               "request_json": false
@@ -48,7 +48,7 @@
           "pipelines": [["transcriber", "llm", "synthesizer"]]
         },
         "task_config": {
-          "hangup_after_silence": 15,
+          "hangup_after_silence": 20,
           "call_terminate": 600,
           "voicemail": false,
           "ambient_noise": false,

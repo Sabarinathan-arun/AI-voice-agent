@@ -11,16 +11,7 @@
       "model": "bulbul:v3",
       "speed": 1
     },
-    "sample_url": "",
-    "v4_voices": {
-      "English": "dev_en_conversational",
-      "Hindi": "shubh_hi_customer",
-      "Tamil": "aravind_ta_ads",
-      "Kannada": "chetan_kn_conversation",
-      "Bengali": "arnab_bn_conversation",
-      "Marathi": "nilesh_mr_conversation",
-      "Gujarati": "bhavik_gu_conversation"
-    }
+    "sample_url": ""
   },
   {
     "id": "kavya",
@@ -34,15 +25,6 @@
       "model": "bulbul:v3",
       "speed": 1
     },
-    "sample_url": "",
-    "v4_voices": {
-      "English": "simran_en_sales",
-      "Hindi": "simran_hi_sales",
-      "Telugu": "kavitha_te_conversation",
-      "Kannada": "chaitra_kn_conversation",
-      "Bengali": "roopa_bn_conversational",
-      "Marathi": "ishita_mr_conversational",
-      "Gujarati": "pooja_gu_conversational"
-    }
+    "sample_url": ""
   }
 ]
