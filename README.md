@@ -80,7 +80,7 @@ and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which spe
 | Agent | Voice |
 |---|---|
 | **Arjun** (male) | Sarvam Shubh (`shubh`) |
-| **Kavya** (female) | Sarvam Ishita (`ishita`), young and friendly; Sarvam's main voice for customer calls and conversation |
+| **Kavya** (female) | Sarvam Priya (`priya`), cheerful and engaging; one of Sarvam's top-rated female voices |
 
 - Speech recognition: Deepgram for English (template), Sarvam `saaras:v3` for Indian languages, each with
   its default speech detection.

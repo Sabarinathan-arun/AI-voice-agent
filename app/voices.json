@@ -20,8 +20,8 @@
     "description": "Young, cheerful and casual",
     "provider": "sarvam",
     "provider_config": {
-      "voice": "Ishita",
-      "voice_id": "ishita",
+      "voice": "Priya",
+      "voice_id": "priya",
       "model": "bulbul:v3",
       "speed": 1
     },
