@@ -73,7 +73,11 @@ EXTRACTION_CATEGORY = "Call results"
 EXTRACTION_MODEL = "gpt-4.1-mini"
 EXTRACTIONS = [
     {"name": "outcome", "is_subjective": False, "is_objective": True,
-     "objective_options": ["interested", "not_interested", "wrong_number"],
+     "objective_options": [  # Bolna wants {value, condition} for each option
+         {"value": "interested", "condition": "Showed interest, asked for details, agreed to a visit, demo or "
+                                              "meeting, or asked to be called back"},
+         {"value": "not_interested", "condition": "Declined or was not keen"},
+         {"value": "wrong_number", "condition": "Said it is the wrong number"}],
      "question": "Was the customer interested? interested = showed interest, asked for details, agreed to a "
                  "visit/demo/meeting or asked to be called back; not_interested = declined or was not keen; "
                  "wrong_number = only if the person said it is the wrong number."},
