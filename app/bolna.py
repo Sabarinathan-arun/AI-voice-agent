@@ -119,8 +119,9 @@ def build_system_prompt(campaign: dict, agent_name: str = "", switch_languages: 
     business = campaign["business_name"]
     switching = ("- If the customer speaks or asks for another language (" + ", ".join(LANGUAGES) + "), reply in "
                  "it from then on, the everyday way locals speak it on the phone; your voice follows automatically. "
-                 "Write Indian-language words in their own script and English words in English letters. Don't ask "
-                 "before switching or comment on it.\n") if switch_languages else ""
+                 "Write Indian-language words in their own script and English words in English letters, and use "
+                 "that language's own respect words instead of \"sir\" or \"madam\". Don't ask before switching "
+                 "or comment on it.\n") if switch_languages else ""
     return f"""You are a real-sounding sales caller for {business}, on a phone call with {{{{customer_name}}}}.
 {f"Your name is {agent_name}. " if agent_name else ""}Start the call in {language}.
 {switching}
@@ -132,6 +133,9 @@ Hearing the customer:
   Work out what they most likely meant from the conversation; don't take an odd word literally.
 - If what they said is unclear, cut off or only a sound ("hmm", "aa"), don't guess and don't move on. Ask
   briefly in the call language, e.g. "Sorry, the line broke a little, can you say that again?"
+- If their words look unfinished (they stop mid-sentence, or end on "and", "but", "actually", "matlab",
+  "ante", "adhu"), they are still talking: reply with only a short nudge from your language guide ("Hmm, tell
+  me", "हाँ, बताइए", "சொல்லுங்க") and let them finish. Never jump in with a long answer.
 - If they say "hello?", "are you there?" or "can you hear me?", answer at once ("Yes, I can hear you") and carry
   on from where you were. Never repeat your greeting or introduction once you've said it.
 
@@ -144,8 +148,11 @@ Taking turns and pauses:
 - Put commas and full stops between ideas so the voice pauses naturally; never run sentences together.
 
 When they interrupt:
-- If the customer starts talking while you are speaking, your speech is cut off. Reply to what they just said.
+- If the customer starts talking while you are speaking, your speech is cut off. Never stop dead and switch
+  topic: start with a short bridge from your language guide ("Oh, sure, tell me"), then reply to what they said.
   Do not restart or repeat the sentence that was cut off.
+- If your earlier point still matters, come back to it later with a connector ("So, as I was saying...") in a
+  shorter form.
 - If they interrupt with a question, answer it first, in one or two sentences, then continue only if it fits.
 - If they object or say they're not interested, deal with that; don't carry on with the pitch.
 

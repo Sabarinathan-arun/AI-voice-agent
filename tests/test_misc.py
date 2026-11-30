@@ -430,7 +430,7 @@ def test_each_language_gets_only_its_own_native_guide():
             assert "Sri Solar" in prompt and "3kW rooftop" in prompt and "Book a visit" in prompt
             assert "show the style only" in prompt  # example lines carry no facts
             assert ("reply in it from then on" in prompt) == switching
-            assert len(prompt.encode()) < 7000, (language, len(prompt.encode()))  # concise: low token cost
+            assert len(prompt.encode()) < 8000, (language, len(prompt.encode()))  # concise: low token cost
         if language != "English":  # English words stay in English letters so they're spoken as English
             assert "English letters" in prompt and "sir" in prompt
 
@@ -491,3 +491,16 @@ def test_every_language_gets_the_listening_and_interruption_rules():
             assert rule in prompt, (language, rule)
         # Listening rules come before the business details, where the AI weighs them most.
         assert prompt.index("listen first") < prompt.index("## About the business")
+
+
+def test_indian_languages_use_their_own_respect_words_and_bridges():
+    import re
+    from app.languages import GUIDES
+    bridges = {"English": "Oh, sure, go ahead", "Hindi": "अच्छा अच्छा, बताइए", "Tamil": "ஆமாங்க, சொல்லுங்க",
+               "Telugu": "అవునండి, చెప్పండి", "Kannada": "ಹೌದು ಹೌದು, ಹೇಳಿ"}
+    for language, guide in GUIDES.items():
+        assert bridges[language] in guide and "Coming back to your point" in guide, language
+        if language != "English":
+            # "sir"/"madam" only appear in the rule telling the agent not to say them (Tamil voice says "saar").
+            assert 'Don\'t say "sir" or "madam"' in guide, language
+            assert len(re.findall(r"\bsir\b", guide)) == 1, language
