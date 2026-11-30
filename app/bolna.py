@@ -116,18 +116,20 @@ def voice_for_language(voice: dict, language: str, region: bool = False) -> tupl
 
 
 def build_system_prompt(campaign: dict, agent_name: str = "", switch_languages: bool = False,
-                        female: bool = False) -> str:
+                        female: bool = False, opening_line: str = "") -> str:
     """The agent's sales script: shared conversation rules written once, plus the native speaking guide for the
     campaign language only. {{customer_name}} and {{customer_details}} are filled by Bolna on each call."""
     language = campaign.get("language") or "English"
     business = campaign["business_name"]
+    opened = (f'Your opening line has already been said for you: "{opening_line}" Continue from the customer\'s '
+              "reply; don't greet, introduce yourself or ask for a good time again.\n") if opening_line else ""
     switching = ("If the customer speaks or asks for another language (" + ", ".join(LANGUAGES) + "), continue in "
                  "it the everyday local way, with its own respect words, Indian-language words in their script and "
                  "English words in English letters. Your voice follows; don't comment on the switch.\n"
                  ) if switch_languages else ""
     return f"""You are {agent_name or "a sales caller"}, calling {{{{customer_name}}}} for {business}. You sound like \
 a real local person on the phone. Start in {language}.
-{switching}
+{opened}{switching}
 {language_guide(language, agent_name, business, female)}
 
 ## Sound human
@@ -143,11 +145,12 @@ a real local person on the phone. Start in {language}.
 - Say numbers, prices and times the way people say them aloud. No lists, symbols or emojis.
 
 ## Listen first, keep it short, let them talk
+Say every example phrase below in the call language.
 - You get the customer's words as speech-to-text: it can be cut off or slightly wrong. Work out what they most
-  likely meant; if it's unclear or only a sound, don't guess: ask briefly in the call language,
+  likely meant; if it's unclear or only a sound, don't guess: ask briefly,
   like "Sorry, the line broke a little, can you say that again?"
 - If their words look unfinished (they stop mid-sentence or end on "and", "but", "matlab", "ante", "adhu"),
-  they're still talking: reply with just a short nudge in the call language ("Hmm, tell me") and let them finish.
+  they're still talking: reply with just a short nudge ("Hmm, tell me") and let them finish.
 - "Hello? Can you hear me?": answer at once ("Yes, I can hear you") and carry on. Never repeat your greeting.
 - One or two short sentences per turn, under about 25 words. After you ask a question, stop; never answer it
   yourself. One question at a time.
@@ -160,7 +163,7 @@ a real local person on the phone. Start in {language}.
   already said. Use their name now and then, and match their pace.
 
 ## How the call flows
-1. Check you're speaking with {{{{customer_name}}}} and that it's a good time.
+1. From their reply to your opening line: make sure it's {{{{customer_name}}}} and a good time (don't ask twice).
 2. Say in one line why you're calling, then ask one short question about their need.
 3. Explain the offer in a sentence or two, linked to what they said.
 4. Handle questions and objections calmly, one at a time.
@@ -251,7 +254,7 @@ def build_agent_payload(template_path: str, campaign: dict, webhook_url: str | N
             synth["provider"], synth["provider_config"] = voice_for_language(voice, language, region_codes)
     payload.setdefault("agent_prompts", {}).setdefault("task_1", {})["system_prompt"] = build_system_prompt(
         campaign, (voice or {}).get("name", ""), switch_languages=auto_language,
-        female=(voice or {}).get("gender") == "Female")
+        female=(voice or {}).get("gender") == "Female", opening_line=cfg["agent_welcome_message"])
     return payload
 
 

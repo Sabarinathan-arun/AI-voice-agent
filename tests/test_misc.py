@@ -540,3 +540,17 @@ def test_voice_bolna_saved_is_logged(settings, caplog):
     caplog.clear()
     client.create_agent(campaign, None, kavya)
     assert any(r.levelname == "WARNING" and "voice_id=simran" in r.getMessage() for r in caplog.records)
+
+
+def test_agent_knows_its_opening_line_was_already_said(settings):
+    from app.bolna import LANGUAGES, load_voices
+    kavya = load_voices(settings.voices_path)[1]
+    for language in LANGUAGES:
+        payload = build_agent_payload(settings.bolna_agent_template,
+                                      {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p",
+                                       "sales_instructions": "s", "language": language}, None, kavya)
+        welcome = payload["agent_config"]["agent_welcome_message"]
+        prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
+        assert f'already been said for you: "{welcome}"' in prompt, language
+        assert "don't greet, introduce yourself or ask for a good time again" in prompt
+        assert "(don't ask twice)" in prompt and "Say every example phrase below in the call language" in prompt
