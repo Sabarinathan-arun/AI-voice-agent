@@ -295,6 +295,7 @@ def test_result_questions_attached_to_each_new_agent(settings):
     assert set(dispositions) == {"outcome", "callback_time", "key_points"}
     for body in dispositions.values():
         assert body["agent_id"] == "agent-7" and body["category_id"] == "cat-1" and body["question"]
+        assert "category" not in body  # Bolna: "provide either category_id or category, not both"
         assert body["is_subjective"] or body["is_objective"]
     assert dispositions["outcome"]["objective_options"] == ["interested", "not_interested", "wrong_number"]
     # The retired agent-extraction settings are no longer sent.

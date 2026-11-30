@@ -318,9 +318,9 @@ class BolnaClient:
                                      json={"name": EXTRACTION_CATEGORY, "model": EXTRACTION_MODEL})
             category_id = category.get("id") or category.get("category_id") or (category.get("data") or {}).get("id")
             for extraction in EXTRACTIONS:
-                self._request("POST", "/dispositions/", json={**extraction, "agent_id": agent_id,
-                                                               "category": EXTRACTION_CATEGORY,
-                                                               "category_id": category_id})
+                # Bolna takes the category by id or by name, not both.
+                where = {"category_id": category_id} if category_id else {"category": EXTRACTION_CATEGORY}
+                self._request("POST", "/dispositions/", json={**extraction, "agent_id": agent_id, **where})
         except BolnaError as exc:
             log.warning("Bolna extractions not set up for agent %s (result columns will stay empty): %s",
                         agent_id, exc)
