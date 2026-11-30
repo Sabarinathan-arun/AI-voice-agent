@@ -518,7 +518,7 @@ def test_indian_languages_use_their_own_respect_words_and_bridges():
 def test_voice_bolna_saved_is_logged(settings, caplog):
     import logging
     from app.bolna import BolnaClient, load_voices
-    saved = {"voice_id": "priya"}
+    saved = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
@@ -529,11 +529,13 @@ def test_voice_bolna_saved_is_logged(settings, caplog):
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
     kavya = load_voices(settings.voices_path)[1]
+    wanted = kavya["provider_config"]["voice_id"]
+    saved["voice_id"] = wanted
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     with caplog.at_level(logging.INFO):
         client.create_agent(campaign, None, kavya)
-    assert "asked for priya, Bolna saved provider=sarvam voice_id=priya" in caplog.text
+    assert f"asked for {wanted}, Bolna saved provider=sarvam voice_id={wanted}" in caplog.text
     saved["voice_id"] = "simran"  # Bolna replaced the voice: logged as a warning
     caplog.clear()
     client.create_agent(campaign, None, kavya)
