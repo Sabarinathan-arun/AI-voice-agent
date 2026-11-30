@@ -92,8 +92,8 @@ STILL_THERE = {
 }
 # Used if the Bolna account doesn't offer the template's AI model (Gemini).
 FALLBACK_LLM = {"provider": "openai", "family": "openai", "model": "gpt-4o-mini"}
-# If Bolna refuses the template's model (gemini-3.5-flash-lite: fast and inexpensive), these are tried in order.
-FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash"}, FALLBACK_LLM)
+# If Bolna refuses the template's model, these are tried in order.
+FALLBACK_LLMS = (FALLBACK_LLM,)
 V4_MODEL = "bulbul:v4-flash"  # Sarvam's newest voices; agents fall back to their bulbul:v3 voice if refused
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the

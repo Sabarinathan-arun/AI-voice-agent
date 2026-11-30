@@ -74,33 +74,24 @@ Restore: `gpg -d intuvora-DATE.sql.gz.gpg | gunzip | psql "$DATABASE_URL"`.
 ### AI agents
 
 Customers choose between two agents in `app/voices.json`; the campaign's calls use the chosen one. Same settings
-and sales script, different voice. Each agent uses a Sarvam **Bulbul V4 Flash** voice tuned for the call
-language where Sarvam has one (more natural and expressive, faster to start speaking and cheaper than v3), and
-its Bulbul v3 voice otherwise. V4 Flash voices are separate people per language, so each agent has one per
-language (`v4_voices`), chosen in conversational, sales or customer-call styles:
+and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which speak all nine call languages
+(English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati) natively:
 
-| Language | Arjun (male) | Kavya (female) |
-|---|---|---|
-| English | `dev_en_conversational` | `simran_en_sales` |
-| Hindi | `shubh_hi_customer` | `simran_hi_sales` |
-| Tamil | `aravind_ta_ads` | v3 `simran` (no female V4 Tamil voice) |
-| Telugu | v3 `shubh` (the only male V4 Telugu voice is a narrator) | `kavitha_te_conversation` |
-| Kannada | `chetan_kn_conversation` | `chaitra_kn_conversation` |
-| Malayalam | v3 `shubh` (no V4 Malayalam voices) | v3 `simran` |
-| Marathi / Bengali / Gujarati | `nilesh_mr_` / `arnab_bn_` / `bhavik_gu_conversation` | `ishita_mr_` / `roopa_bn_` / `pooja_gu_conversational` |
+| Agent | Voice |
+|---|---|
+| **Arjun** (male) | Sarvam Shubh (`shubh`) |
+| **Kavya** (female) | Sarvam Simran (`simran`), young and lively; the voice behind Sarvam's sales styles |
 
-If Bolna refuses a V4 voice, the agent is created with its v3 voice (Shubh / Simran) instead; the server log's
-`Bolna agent created: ... voice=...` line shows which one a campaign uses. To change a voice, replace its ID in
-`v4_voices` (the full list is on Sarvam's Voices page; V4 IDs look like `<name>_<language>_<style>`).
+Sarvam's newer Bulbul V4 Flash voices aren't accepted by Bolna yet. When they are, add a `v4_voices` map to an
+agent (language -> V4 voice ID such as `"Hindi": "shubh_hi_customer"`); a refused V4 voice falls back to v3.
 
 - Speech recognition: Deepgram for English (template), Sarvam `saaras:v3` for Indian languages, each with
   its default speech detection.
 - **Colloquial speech:** the sales script opens with "sound like a local person chatting, never like a newsreader"
   and gives, for every language, bookish sentences next to how people really say them, in that language's script
   (`COLLOQUIAL_EXAMPLES` in `app/bolna.py`). The agent's replies are written by Google
-  `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`):
-  quick to reply and about a fifth of the price of `gemini-3.5-flash`. If the Bolna account doesn't offer it,
-  `gemini-3.5-flash`, then OpenAI `gpt-4o-mini`, are used (`FALLBACK_LLMS`).
+  `gemini-3.5-flash` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if the
+  Bolna account doesn't offer it, OpenAI `gpt-4o-mini` is used (`FALLBACK_LLMS`).
 - **Prompt size:** the AI re-reads the whole script on every reply, so it is kept short: full speaking examples
   only for the call language (one line of style for each language it may switch to), and the customer's name and
   details at the very end, so everything above them is identical on every call of a campaign and can be cached.
