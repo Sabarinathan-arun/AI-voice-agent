@@ -43,7 +43,7 @@ def test_agent_payload_from_customer_details(settings):
     prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
     assert "Your name is Kajal" in prompt and "everyday spoken Hindi" in prompt
     for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "Start the call in Hindi",
-                 "{{customer_name}}", "{{customer_details}}", "## On the call", "AI assistant calling for Acme"):
+                 "{{customer_name}}", "{{customer_details}}", "listen first", "AI assistant calling for Acme"):
         assert text in prompt
     campaign["welcome_message"] = ""
     assert build_agent_payload(settings.bolna_agent_template, campaign, None)["agent_config"][
@@ -430,7 +430,7 @@ def test_each_language_gets_only_its_own_native_guide():
             assert "Sri Solar" in prompt and "3kW rooftop" in prompt and "Book a visit" in prompt
             assert "show the style only" in prompt  # example lines carry no facts
             assert ("reply in it from then on" in prompt) == switching
-            assert len(prompt.encode()) < 5000, (language, len(prompt.encode()))  # concise: low token cost
+            assert len(prompt.encode()) < 7000, (language, len(prompt.encode()))  # concise: low token cost
         if language != "English":  # English words stay in English letters so they're spoken as English
             assert "English letters" in prompt and "sir" in prompt
 
@@ -477,3 +477,17 @@ def test_other_addresses_move_to_the_main_one_and_homepage_hands_sign_in_to_logi
     assert client.get("/api/config", headers={"host": "old.onrender.com"}).status_code == 200  # API untouched
     assert client.get("/", follow_redirects=False).status_code == 200
     assert "(recovery ? '/reset-password' : '/login') + location.search + location.hash" in client.get("/").text
+
+
+def test_every_language_gets_the_listening_and_interruption_rules():
+    from app.bolna import LANGUAGES, build_system_prompt
+    campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
+    for language in LANGUAGES:
+        prompt = build_system_prompt({**campaign, "language": language}, "Arjun", True)
+        for rule in ("speech-to-text", "can you say that again", "Never repeat your greeting",
+                     "After you ask a question, stop", "under about 25 words", "your speech is cut off",
+                     "Do not restart or repeat the sentence", "reply to exactly what the customer just said",
+                     "How the call flows", "don't keep talking"):
+            assert rule in prompt, (language, rule)
+        # Listening rules come before the business details, where the AI weighs them most.
+        assert prompt.index("listen first") < prompt.index("## About the business")
