@@ -126,6 +126,14 @@ class Store:
                               "(status = 'stopped' AND finished_at IS NULL)").fetchall()
         return [_campaign(r) for r in rows]
 
+    def expired_agent_ids(self, now: datetime, retention: timedelta) -> list[str]:
+        """Bolna agents of finished campaigns that purge_expired is about to delete."""
+        cutoff = iso(now - retention)
+        with self.db.tx() as db:
+            rows = db.execute("SELECT data FROM campaigns WHERE finished_at IS NOT NULL AND finished_at < ?",
+                              (cutoff,)).fetchall()
+        return [agent for row in rows if (agent := json.loads(row["data"]).get("bolna_agent_id"))]
+
     def purge_expired(self, now: datetime, retention: timedelta) -> int:
         """Permanently delete campaigns (and their leads) past the retention period. Running ones are kept."""
         cutoff = iso(now - retention)

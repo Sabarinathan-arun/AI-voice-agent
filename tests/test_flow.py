@@ -92,7 +92,7 @@ def test_full_workflow_with_billing(client, bolna, payments):
     assert by_name["Asha"]["outcome"] == "interested" and by_name["Asha"]["callback_time"] == "Saturday 10 am"
     assert by_name["Meena"]["outcome"] == "no_answer"  # picked up but never spoke
     assert data["stats"]["booked"] == 1
-    assert bolna.deleted == ["agent-1"]
+    assert bolna.deleted == []  # the agent stays at Bolna (dashboard reports) until the results are deleted
 
     history = client.get("/api/wallet").json()["history"]
     assert any(h["type"] == "campaign" and h["amount_paise"] == -1617 and h["calls"] == 2 for h in history)
@@ -160,7 +160,7 @@ def test_stop_skips_pending(client, bolna, payments):
     client.worker.tick()
     leads = client.get(f"/api/campaigns/{cid}").json()["leads"]
     assert [l["status"] for l in leads] == ["busy", "busy", "skipped"]
-    assert bolna.deleted == ["agent-1"]
+    assert bolna.deleted == []
 
 
 def test_unknown_language_rejected(client):
@@ -209,9 +209,11 @@ def test_lead_data_deleted_seven_days_after_finish(client, bolna, payments):
     client.worker.tick(utcnow() + timedelta(days=6))
     assert client.get(f"/api/campaigns/{done}").status_code == 200       # still downloadable on day 6
     assert client.get(f"/api/campaigns/{done}/export").status_code == 200
+    assert bolna.deleted == []                                           # Bolna agent kept for its dashboard
     client.worker._last_purge = None
     client.worker.tick(utcnow() + timedelta(days=8))
     assert client.get(f"/api/campaigns/{done}").status_code == 404       # leads and results gone
+    assert bolna.deleted == ["agent-1"]                                  # and the Bolna agent with them
     assert client.get(f"/api/campaigns/{draft}").status_code == 404
     assert client.store.get_leads(done) == []
     history = client.get("/api/wallet").json()["history"]                  # cost totals are kept

@@ -267,7 +267,15 @@ class CampaignWorker:
                 self.process_campaign(campaign, now)
             self.collect_extractions(now)
             if self._last_purge is None or now - self._last_purge >= PURGE_EVERY:
-                deleted = self.store.purge_expired(now, timedelta(days=self.settings.results_retention_days))
+                retention = timedelta(days=self.settings.results_retention_days)
+                # Finished campaigns keep their Bolna agent (its calls and costs show in Bolna's dashboard) until
+                # their results are deleted here, after the retention period.
+                for agent_id in self.store.expired_agent_ids(now, retention):
+                    try:
+                        self.bolna.delete_agent(agent_id)
+                    except BolnaError as exc:
+                        log.warning("could not delete Bolna agent %s: %s", agent_id, exc)
+                deleted = self.store.purge_expired(now, retention)
                 if deleted:
                     log.info("deleted %d expired campaign(s) and their lead data", deleted)
                 self._last_purge = now
@@ -293,18 +301,8 @@ class CampaignWorker:
             if self.store.leads_with_status(campaign["id"], ("pending",), limit=1):
                 return
         if not self.store.leads_with_status(campaign["id"], IN_FLIGHT, limit=1) and not campaign.get("finished_at"):
-            if self.store.finish_campaign(campaign["id"], iso(now)):  # keeps "stopped" if stopped meanwhile
-                self.remove_agent(campaign)
-
-    def remove_agent(self, campaign: dict) -> None:
-        """The campaign's agent is only needed while calling; delete it so nothing is kept at Bolna either."""
-        if not campaign.get("bolna_agent_id"):
-            return
-        try:
-            self.bolna.delete_agent(campaign["bolna_agent_id"])
-            self.store.update_campaign(campaign["id"], bolna_agent_id=None)
-        except BolnaError as exc:
-            log.warning("could not delete Bolna agent %s: %s", campaign["bolna_agent_id"], exc)
+            # keeps "stopped" if stopped meanwhile. The Bolna agent stays until the results are deleted (tick).
+            self.store.finish_campaign(campaign["id"], iso(now))
 
     def dial(self, campaign: dict, lead: dict, now: datetime) -> None:
         if not self.store.claim_dial(lead["id"]):  # the campaign was stopped since the lead was picked

@@ -8,6 +8,8 @@ summary, transcript) appear live and download as a formatted Excel report.
 accounts, wallet balances and a transaction log, top-ups, usage, saved business details, campaigns and leads.
 Campaigns survive restarts and carry on calling. **Lead lists and call results are deleted
 `RESULTS_RETENTION_DAYS` (7) days after a campaign finishes**; download the report before then.
+Each campaign's Bolna agent is kept just as long, so its calls, recordings and costs show in Bolna's dashboard,
+and is deleted together with the results.
 Without `DATABASE_URL` a local SQLite file is used (development and tests).
 
 ## Workflow
