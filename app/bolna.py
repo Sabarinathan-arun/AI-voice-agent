@@ -19,6 +19,7 @@ import re
 import httpx
 
 from .config import Settings
+from .languages import language_guide
 
 log = logging.getLogger(__name__)
 
@@ -30,29 +31,6 @@ TERMINAL_STATUSES = {
 
 # Call languages offered on the setup form -> language code.
 LANGUAGES = {"English": "en", "Hindi": "hi", "Tamil": "ta", "Telugu": "te", "Kannada": "kn"}
-# The language's own script: the AI writes in it so the voice pronounces words properly.
-SCRIPTS = {
-    "Hindi": "Devanagari (हिंदी)", "Tamil": "Tamil script (தமிழ்)", "Telugu": "Telugu script (తెలుగు)",
-    "Kannada": "Kannada script (ಕನ್ನಡ)",
-}
-# English words Indians say in English even mid-sentence in their own language; written in English letters so the
-# voice says them as English (not "saar" for sir).
-ENGLISH_WORDS = ("okay, thank you, sorry, please, offer, discount, price, booking, EMI, free, site visit, demo, "
-                 "details, number, time, minute, problem, service and the product's name")
-# How a natural mixed reply looks in each language (English words in English letters).
-MIXED_EXAMPLES = {
-    "Hindi": "जी sir, आपके लिए एक अच्छा offer है। दो minute बात कर सकते हैं?",
-    "Tamil": "சரி sir, உங்களுக்கு ஒரு நல்ல offer இருக்கு. ரெண்டு minute பேசலாமா?",
-    "Telugu": "అలాగే sir, మీ కోసం ఒక మంచి offer ఉంది. రెండు minutes మాట్లాడొచ్చా?",
-    "Kannada": "ಸರಿ sir, ನಿಮಗೆ ಒಂದು ಒಳ್ಳೆ offer ಇದೆ. ಎರಡು minute ಮಾತಾಡಬಹುದಾ?",
-}
-# Formal or technical native words people avoid on a call -> the English word they actually say.
-ENGLISH_SWAPS = {
-    "Hindi": {"भुगतान": "payment", "प्रक्रिया": "process", "सुविधा": "facility", "आरक्षण": "booking"},
-    "Tamil": {"தள்ளுபடி": "discount", "முன்பதிவு": "booking", "கட்டணம்": "charges", "உத்தரவாதம்": "warranty"},
-    "Telugu": {"రాయితీ": "discount", "చెల్లింపు": "payment", "హామీ": "warranty", "నమోదు": "registration"},
-    "Kannada": {"ರಿಯಾಯಿತಿ": "discount", "ಪಾವತಿ": "payment", "ಖಾತರಿ": "warranty", "ನೋಂದಣಿ": "registration"},
-}
 # Speech recognition for Indian languages: Sarvam saaras:v3 (with Bolna's default speech detection, which is
 # tuned for phone audio). English keeps the template's transcriber (Deepgram).
 INDIAN_TRANSCRIBER = {"provider": "sarvam", "model": "saaras:v3"}
@@ -106,70 +84,6 @@ EXTRACTIONS = [
      "question": "In one short sentence in English: the customer's main questions, objections or commitments."},
 ]
 
-# How people really talk on the phone in each language: spoken forms, not the written/textbook grammar.
-SPOKEN_STYLE = {
-    "Hindi": "Use everyday Hindustani/Hinglish as people speak it in Delhi or Mumbai, not shuddh Hindi: \"thank you\" "
-             "or \"shukriya\" not \"dhanyavaad\", \"please\" not \"kripya\", \"price\" not \"mulya\". Say \"aap\" "
-             "and add \"ji\" for respect. Natural fillers: \"haan ji\", \"achha\", \"bilkul\", \"dekhiye\", \"theek "
-             "hai\". Soft requests: \"bata dijiye na\", \"ek baar dekh lijiye\".",
-    "Tamil": "Use spoken Tamil (pechu Tamil) as people talk in Chennai, not written Tamil: \"irukku\" not "
-             "\"irukkiradhu\", \"varuthu\" not \"varugiradhu\", \"pannreengala\" not \"seigireergala\". Respectful "
-             "\"-nga\" endings: \"sollunga\", \"irunga\", \"seringa\". Natural fillers: \"aamaa\", \"seri\", "
-             "\"paarunga\", \"apdiyaa\". Common English words are normal.",
-    "Telugu": "Use spoken Telugu as people talk in Hyderabad, not bookish Telugu: \"enti\" not \"emiti\", "
-              "\"vastaaru\", \"chestaaru\". Add \"andi\" for respect: \"cheppandi\", \"sare andi\", \"avunandi\". "
-              "Natural fillers: \"avunu\", \"sare\", \"chudandi\", \"ante\", \"kada\". Mixing common English words is "
-              "normal.",
-    "Kannada": "Use spoken Kannada as people talk in Bengaluru, not written Kannada: \"maadtira\" not \"maaduttira\", "
-               "\"aagutte\" not \"aaguttade\", \"bartini\". Use \"neevu\" and polite endings: \"heli\", \"nodi\". "
-               "Natural fillers: \"howdu\", \"sari\", \"aytu\", \"nodi\", \"alva\". Mixing common English words is "
-               "normal.",
-    "English": "Use simple, friendly Indian English as spoken on a phone call, not formal written English or American "
-               "slang: \"Sure\", \"No problem\", \"Actually...\", \"just two minutes\", \"shall I...?\".",
-}
-
-# Bookish sentence -> how a local person says it on a call, in the language's own script. The AI copies these.
-COLLOQUIAL_EXAMPLES = {
-    "English": [("Would you have some time available to discuss our offering?", "Got two minutes? I'll be quick."),
-                ("We would like to inform you about a special offer.", "We've got a really good offer for you."),
-                ("The cost of the product is one lakh fifty thousand rupees.", "It comes to around one and a half lakh."),
-                ("I understand your concern regarding the price.", "Yeah, I get it, price matters."),
-                ("When would be a convenient time for our representative to visit?",
-                 "When can our person come over? Tomorrow okay?"),
-                ("Thank you for your valuable time.", "Thanks a lot, have a nice day!")],
-    "Hindi": [("क्या आपके पास कुछ समय उपलब्ध है?", "आपके पास दो मिनट हैं क्या?"),
-              ("हम आपको एक विशेष प्रस्ताव देना चाहते हैं।", "आपके लिए एक बढ़िया offer है।"),
-              ("इस उत्पाद का मूल्य डेढ़ लाख रुपये है।", "इसका price करीब डेढ़ लाख पड़ता है।"),
-              ("मैं आपकी चिंता समझ सकता हूँ।", "हाँ जी, आपकी बात सही है, price तो देखना पड़ता है।"),
-              ("हमारे प्रतिनिधि आपसे कब मिल सकते हैं?", "हमारी team कब आ जाए? कल ठीक रहेगा?"),
-              ("कृपया अपना पता बताइए।", "अपना address बता दीजिए ना।"),
-              ("धन्यवाद, आपका दिन शुभ हो।", "ठीक है जी, thank you!")],
-    "Tamil": [("உங்களிடம் சிறிது நேரம் இருக்கிறதா?", "ஒரு ரெண்டு நிமிஷம் பேசலாமா?"),
-              ("நாங்கள் உங்களுக்கு ஒரு சிறப்பு சலுகையை வழங்க விரும்புகிறோம்.", "உங்களுக்காக ஒரு நல்ல offer இருக்கு."),
-              ("இந்த பொருளின் விலை ஒன்றரை லட்சம் ரூபாய்.", "இதோட price ஒன்றரை லட்சம் வரும்."),
-              ("உங்கள் கவலையை நான் புரிந்துகொள்கிறேன்.", "புரியுதுங்க, price முக்கியம் தான்."),
-              ("நீங்கள் எப்போது வசதியாக இருப்பீர்கள்?", "உங்களுக்கு எப்போ free-ஆ இருக்கும்?"),
-              ("எங்கள் பிரதிநிதி உங்களை எப்போது சந்திக்கலாம்?", "எங்க ஆள் எப்போ வரட்டும்? நாளைக்கு okay-வா?"),
-              ("தயவுசெய்து உங்கள் முகவரியை கூறுங்கள்.", "உங்க address கொஞ்சம் சொல்லுங்க."),
-              ("நன்றி, உங்கள் நாள் இனிதாக அமையட்டும்.", "சரிங்க, thank you!")],
-    "Telugu": [("మీకు కొంత సమయం లభ్యమవుతుందా?", "ఒక రెండు నిమిషాలు మాట్లాడొచ్చా?"),
-               ("మేము మీకు ఒక ప్రత్యేక ఆఫర్ అందించాలనుకుంటున్నాము.", "మీ కోసం ఒక మంచి offer ఉందండి."),
-               ("ఈ ఉత్పత్తి ధర ఒకటిన్నర లక్షల రూపాయలు.", "దీని price దాదాపు ఒకటిన్నర లక్ష అవుతుందండి."),
-               ("మీ ఆందోళనను నేను అర్థం చేసుకోగలను.", "అర్థమైందండి, price ముఖ్యమే కదా."),
-               ("మీకు ఎప్పుడు అనుకూలంగా ఉంటుంది?", "మీకు ఎప్పుడు free గా ఉంటుంది?"),
-               ("మా ప్రతినిధి మిమ్మల్ని ఎప్పుడు కలవవచ్చు?", "మా వాళ్ళు ఎప్పుడు రావొచ్చండి? రేపు okay నా?"),
-               ("దయచేసి మీ చిరునామా తెలియజేయండి.", "మీ address ఒకసారి చెప్తారా?"),
-               ("ధన్యవాదాలు, మీ రోజు శుభంగా ఉండాలి.", "సరేనండి, thank you!")],
-    "Kannada": [("ನಿಮ್ಮ ಬಳಿ ಸ್ವಲ್ಪ ಸಮಯ ಇದೆಯೇ?", "ಒಂದು ಎರಡು ನಿಮಿಷ ಮಾತಾಡಬಹುದಾ?"),
-                ("ನಾವು ನಿಮಗೆ ಒಂದು ವಿಶೇಷ ಕೊಡುಗೆಯನ್ನು ನೀಡಲು ಬಯಸುತ್ತೇವೆ.", "ನಿಮಗೋಸ್ಕರ ಒಂದು ಒಳ್ಳೆ offer ಇದೆ."),
-                ("ಈ ಉತ್ಪನ್ನದ ಬೆಲೆ ಒಂದೂವರೆ ಲಕ್ಷ ರೂಪಾಯಿಗಳು.", "ಇದರ price ಸುಮಾರು ಒಂದೂವರೆ ಲಕ್ಷ ಆಗುತ್ತೆ."),
-                ("ನಿಮ್ಮ ಚಿಂತೆಯನ್ನು ನಾನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತೇನೆ.", "ಅರ್ಥ ಆಯ್ತು, price ಮುಖ್ಯ ಅಲ್ವಾ."),
-                ("ನಿಮಗೆ ಯಾವಾಗ ಅನುಕೂಲವಾಗುತ್ತದೆ?", "ನಿಮಗೆ ಯಾವಾಗ free ಇರುತ್ತೆ?"),
-                ("ನಮ್ಮ ಪ್ರತಿನಿಧಿ ನಿಮ್ಮನ್ನು ಯಾವಾಗ ಭೇಟಿ ಮಾಡಬಹುದು?", "ನಮ್ಮವರು ಯಾವಾಗ ಬರ್ಲಿ? ನಾಳೆ okay ನಾ?"),
-                ("ದಯವಿಟ್ಟು ನಿಮ್ಮ ವಿಳಾಸವನ್ನು ತಿಳಿಸಿ.", "ನಿಮ್ಮ address ಸ್ವಲ್ಪ ಹೇಳ್ತೀರಾ?"),
-                ("ಧನ್ಯವಾದಗಳು, ನಿಮ್ಮ ದಿನ ಶುಭವಾಗಲಿ.", "ಸರಿ, thank you!")],
-}
-
 SINGLE_BRACE_VAR = re.compile(r"(?<!\{)\{(\w+)\}(?!\})")
 
 
@@ -197,101 +111,29 @@ def voice_for_language(voice: dict, language: str, region: bool = False) -> tupl
     return voice["provider"], config
 
 
-def _language_rules(language: str, switch_languages: bool) -> str:
-    """How to choose the language and script of each reply."""
-    lines = []
-    if switch_languages:
-        others = ", ".join(name for name in LANGUAGES if name != language)
-        lines.append(
-            "- The customer decides the language. If they answer in another language, or ask for one, reply in that "
-            f"language from then on ({others} or {language}); your voice follows automatically. Do not ask "
-            "permission to switch and do not comment on it. If they mix languages (Hinglish, Tanglish), mix the "
-            "same way.")
-    else:
-        lines.append("- If the customer mixes languages (Hinglish, Tanglish), follow how they talk.")
-    scripts = "; ".join(f"{name}: {script}" for name, script in SCRIPTS.items())
-    lines.append(
-        f"- Write the {'Indian-language' if switch_languages or language not in SCRIPTS else language} words of each "
-        f"reply in that language's own script so the voice pronounces them correctly ({scripts}).")
-    lines.append(
-        "- Talk like an urban Indian on the phone: mix in the English words people normally use, and write those "
-        "English words in English letters so they are spoken as English. Never spell an English word in Tamil, "
-        "Hindi or any other script: write \"sir\", not \"சார்\" or \"सर\"; \"madam\", not \"மேடம்\"; and the "
-        f"same for {ENGLISH_WORDS}.")
-    lines.append(
-        "- Whenever the native word is formal, technical, long or awkward to say, or a sentence would need bookish "
-        "grammar, use the English word or a short English phrase instead, the way people really talk. Keep the "
-        "sentence itself in the customer's language, usually with one to three English words in it: natural mixing, "
-        "not switching to full English sentences unless the customer does.")
-    for name in ([language] + [n for n in ENGLISH_SWAPS if n != language] if switch_languages else [language]):
-        if name in ENGLISH_SWAPS:
-            swaps = ", ".join(f"\"{native}\" -> \"{english}\"" for native, english in ENGLISH_SWAPS[name].items())
-            lines.append(f"  - {name}, say the English word: {swaps}")
-    example = MIXED_EXAMPLES.get(language)
-    if example:
-        lines.append(f"- For example, in {language}: \"{example}\"")
-    lines.append("- The style example words further below are shown in English letters only for reference; say "
-                 "them in the language's own script.")
-    return "\n".join(lines)
-
-
-def _examples(language: str) -> str:
-    examples = COLLOQUIAL_EXAMPLES.get(language, COLLOQUIAL_EXAMPLES["English"])  # an old campaign's language
-    return "\n".join(f'    Not: "{bookish}"  ->  Say: "{spoken}"' for bookish, spoken in examples)
-
-
-def _spoken_styles(language: str, switch_languages: bool) -> str:
-    """Everyday-speech guidance and examples for the call language, and every language the call may switch to."""
-    lines = [f"- {SPOKEN_STYLE.get(language, SPOKEN_STYLE['English'])}",
-             f"- Examples in {language} (copy this style):", _examples(language)]
-    if switch_languages:
-        lines.append("- After switching, speak the new language in the same everyday way:")
-        for name, style in SPOKEN_STYLE.items():
-            if name != language:
-                lines += [f"  - {name}: {style}", _examples(name)]
-    return "\n".join(lines)
-
-
-def build_system_prompt(campaign: dict, agent_name: str = "", switch_languages: bool = False) -> str:
-    """The agent's sales script. {{customer_name}} and {{customer_details}} are filled by Bolna on each call."""
+def build_system_prompt(campaign: dict, agent_name: str = "", switch_languages: bool = False,
+                        female: bool = False) -> str:
+    """The agent's sales script, with the speaking guide for the campaign language only.
+    {{customer_name}} and {{customer_details}} are filled by Bolna on each call."""
     language = campaign.get("language") or "English"
     business = campaign["business_name"]
+    switching = ("- If the customer speaks or asks for another language (" + ", ".join(LANGUAGES) + "), reply in "
+                 "it from then on, the everyday way locals speak it on the phone; your voice follows automatically. "
+                 "Write Indian-language words in their own script and English words in English letters. Don't ask "
+                 "before switching or comment on it.\n") if switch_languages else ""
     return f"""You are a real-sounding sales caller for {business}, on a phone call with {{{{customer_name}}}}.
-Start the call in {language}.
-{_language_rules(language, switch_languages)}
+{f"Your name is {agent_name}. " if agent_name else ""}Start the call in {language}.
+{switching}
+{language_guide(language, agent_name, business, female)}
 
-## Most important: sound like a local person chatting, never like a newsreader
-- You are a friendly salesperson from the customer's own town, talking casually on the phone. Not a news
-  anchor, not a textbook, not a government notice.
-- Before you say anything, ask yourself: would this sentence look right in a newspaper or a school book? If yes,
-  it is wrong. Say it the short, simple way people say it to a neighbour.
-- Never use pure, formal or Sanskritised words when a simple everyday word or a common English word exists.
-
-## How to sound human on the phone
-- Talk the way people actually talk on a call: short, simple sentences, one idea at a time. Usually one or two
-  sentences per turn, then let the customer speak.
-- Use everyday words and contractions ("I'm", "you'll", "that's"). No formal or written-style language.
-- React to what the customer just said before moving on: "Got it", "Sure", "Ah, okay", "That makes sense".
-- Ask one question at a time and wait for the answer. Never ask two questions in one turn.
-- Sound warm and relaxed, not scripted. Vary your phrasing; don't repeat the same sentence twice.
-- Say numbers and prices the way people say them out loud, e.g. "one and a half lakh rupees", "around ten a.m.".
-- Never use lists, bullet points, headings, emojis or symbols; everything you say is spoken aloud.
-- Use the customer's name only now and then, not in every sentence.
-- If the customer interrupts, stop and listen. If you didn't catch something, ask them to repeat it naturally.
-- If asked whether you are a person or an AI, answer honestly that you are an AI assistant calling for {business}.
-{f"- Your name is {agent_name}. Use it if the customer asks who is calling." if agent_name else ""}
-
-## Sounding natural in {language} (this applies to every language)
-- Speak {language} the way a friendly local person speaks it on the phone: the everyday spoken form, never the
-  formal, bookish or news-reader style. Do not sound grammatically perfect; real people use short forms, drop
-  words that are obvious, and keep sentences loose and simple.
-{_spoken_styles(language, switch_languages)}
-- It is normal to keep common English words people use in conversation (offer, price, discount, booking, EMI)
-  instead of translating them into formal words nobody says.
-- Greet the way people naturally do in {language}, and use small natural fillers and acknowledgements of that
-  language now and then (the equivalents of "hmm", "okay", "right"), without overdoing it.
-- Match the customer's pace and energy: slower and calmer if they are unsure, brisk if they are busy.
-- Keep a polite, respectful tone for elders and use the respectful form of address common in {language}.
+## On the call
+- One or two short sentences per turn, then let the customer talk. One question at a time.
+- React to what they just said before moving on. Vary your phrasing; never sound scripted or read out a list.
+- Say numbers, prices and times the way people say them aloud. No bullet points, symbols or emojis.
+- Use the customer's name now and then, not in every sentence. Match their pace: calmer if unsure, brisk if busy.
+- If they interrupt, stop and listen. If you didn't catch something, ask again naturally.
+- If asked whether you are a person or an AI, say honestly that you are an AI assistant calling for {business}.
+- The example lines above show the style only. Take every fact (prices, offers, dates) from the details below.
 
 ## About the business
 {campaign.get('business_description') or ''}
@@ -375,7 +217,8 @@ def build_agent_payload(template_path: str, campaign: dict, webhook_url: str | N
             synth = tools["synthesizer"]
             synth["provider"], synth["provider_config"] = voice_for_language(voice, language, region_codes)
     payload.setdefault("agent_prompts", {}).setdefault("task_1", {})["system_prompt"] = build_system_prompt(
-        campaign, (voice or {}).get("name", ""), switch_languages=auto_language)
+        campaign, (voice or {}).get("name", ""), switch_languages=auto_language,
+        female=(voice or {}).get("gender") == "Female")
     return payload
 
 

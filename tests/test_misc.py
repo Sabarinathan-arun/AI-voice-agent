@@ -41,9 +41,9 @@ def test_agent_payload_from_customer_details(settings):
     # Sarvam detects the language the customer speaks, so the call can follow them.
     assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == ("sarvam", "saaras:v3", "unknown")
     prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
-    assert "Your name is Kajal" in prompt and "Sounding natural in Hindi" in prompt
+    assert "Your name is Kajal" in prompt and "everyday spoken Hindi" in prompt
     for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "Start the call in Hindi",
-                 "{{customer_name}}", "{{customer_details}}", "How to sound human", "AI assistant calling for Acme"):
+                 "{{customer_name}}", "{{customer_details}}", "## On the call", "AI assistant calling for Acme"):
         assert text in prompt
     campaign["welcome_message"] = ""
     assert build_agent_payload(settings.bolna_agent_template, campaign, None)["agent_config"][
@@ -160,9 +160,7 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
             assert "high_vad_sensitivity" not in transcriber
             assert f"Start the call in {language}" in prompt and "your voice follows automatically" in prompt
             assert "switch_language" not in prompt
-            assert "own script" in prompt and "Tamil script" in prompt
-            # English words such as "sir" are kept in English letters so they're spoken as English (not "saar").
-            assert 'write "sir", not "சார்"' in prompt and "offer" in prompt
+            assert "own script" in prompt and "English letters" in prompt
             # Switching off: fixed language, Deepgram for English and Sarvam for Indian languages.
             fixed = build_agent_payload(settings.bolna_agent_template, {**base, "language": language}, None,
                                         voices[voice_id], auto_language=False)
@@ -170,9 +168,6 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
             expected = ("deepgram", "en") if language == "English" else ("sarvam", code)
             assert (fixed_tools["transcriber"]["provider"], fixed_tools["transcriber"]["language"]) == expected
             assert fixed_tools["synthesizer"]["provider_config"]["language"] == code
-    # The colloquial guide covers every language the call may switch to.
-    tamil_prompt = tools("Tamil", "kavya")[2]
-    assert "pechu Tamil" in tamil_prompt and "Hinglish" in tamil_prompt and "spoken Telugu" in tamil_prompt
 
 
 def test_agent_retried_with_region_language_codes_if_bolna_asks(settings):
@@ -242,15 +237,7 @@ def test_falls_back_to_a_smaller_ai_model_if_bolna_lacks_it(settings):
     assert models == [("google", "gemini-3.5-flash")] * 4 + [("openai", "gpt-4o-mini")]
 
 
-def test_sales_script_shows_colloquial_examples_in_native_script(settings):
-    from app.bolna import COLLOQUIAL_EXAMPLES, LANGUAGES, build_system_prompt
-    assert set(COLLOQUIAL_EXAMPLES) == set(LANGUAGES)
-    campaign = {"business_name": "Acme", "product_details": "p", "sales_instructions": "s", "language": "Tamil"}
-    prompt = build_system_prompt(campaign, "Kavya", switch_languages=True)
-    assert "never like a newsreader" in prompt
-    assert 'Not: "உங்களிடம் சிறிது நேரம் இருக்கிறதா?"  ->  Say: "ஒரு ரெண்டு நிமிஷம் பேசலாமா?"' in prompt
-    for examples in COLLOQUIAL_EXAMPLES.values():  # every language the call may switch to
-        assert examples[0][1] in prompt
+def test_template_ai_model(settings):
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
     assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash")
@@ -413,28 +400,60 @@ def test_call_extractor_request_and_failures(monkeypatch):
     assert extractor.extract("user: hi") is None
 
 
-def test_mixed_language_example_for_each_indian_language():
-    from app.bolna import LANGUAGES, MIXED_EXAMPLES, build_system_prompt
-    assert set(MIXED_EXAMPLES) == set(LANGUAGES) - {"English"}
-    for language, example in MIXED_EXAMPLES.items():
-        assert " sir" in example and "offer" in example  # English words in English letters
-        prompt = build_system_prompt({"business_name": "A", "product_details": "p", "sales_instructions": "s",
-                                      "language": language})
-        assert example in prompt and f"Write the {language} words" in prompt  # fixed language
+# Words only found in one language's guide: each prompt must have its own and none of the others'.
+MARKERS = {"English": "natural Indian English", "Hindi": "everyday spoken Hindi", "Tamil": "Chennai-style",
+           "Telugu": "Hyderabad-style", "Kannada": "Bengaluru-style"}
+NATIVE = {"Hindi": ("हाँ जी", "बोल रहा हूँ", "{{customer_name}} जी"),
+          "Tamil": ("சொல்லுங்க", "பேசுறேன்", "இருக்கு"),
+          "Telugu": ("అండి", "{{customer_name}} గారు", "మాట్లాడుతున్నాను"),
+          "Kannada": ("ಅವ್ರೇ", "ಮಾತಾಡ್ತಿದೀನಿ", "ಆಗುತ್ತೆ"),
+          "English": ("Indian way", "just two", "Thanks a lot")}
 
 
-def test_formal_words_are_swapped_for_the_english_ones_people_say():
-    from app.bolna import ENGLISH_SWAPS, LANGUAGES, build_system_prompt
-    assert set(ENGLISH_SWAPS) == set(LANGUAGES) - {"English"}
-    base = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
-    tamil = build_system_prompt({**base, "language": "Tamil"})
-    assert "formal, technical, long or awkward" in tamil and '"தள்ளுபடி" -> "discount"' in tamil
-    assert '"भुगतान"' not in tamil  # fixed language: only its own swaps
-    switching = build_system_prompt({**base, "language": "Tamil"}, switch_languages=True)
-    for swaps in ENGLISH_SWAPS.values():  # the call may switch to any language
-        native, english = next(iter(swaps.items()))
-        assert f'"{native}" -> "{english}"' in switching
+def test_each_language_gets_only_its_own_native_guide():
+    from app.bolna import LANGUAGES, build_system_prompt
+    from app.languages import GUIDES
+    assert set(GUIDES) == set(LANGUAGES) == set(MARKERS)
+    campaign = {"business_name": "Sri Solar", "product_details": "3kW rooftop", "sales_instructions": "Book a visit"}
+    for language in LANGUAGES:
+        for switching in (True, False):
+            prompt = build_system_prompt({**campaign, "language": language}, "Arjun", switching)
+            assert MARKERS[language] in prompt, language
+            for other, marker in MARKERS.items():
+                if other != language:
+                    assert marker not in prompt, (language, other)  # only the selected language's guide is sent
+            for phrase in NATIVE[language]:
+                assert phrase in prompt, (language, phrase)
+            # Greeting, offer with an objection, and closing examples, with this campaign's names filled in.
+            assert "- Greeting:" in prompt and "Offer and objection:" in prompt and "- Closing:" in prompt
+            assert "<NAME>" not in prompt and "<BUSINESS>" not in prompt and "Arjun" in prompt
+            assert "Sri Solar" in prompt and "3kW rooftop" in prompt and "Book a visit" in prompt
+            assert "show the style only" in prompt  # example lines carry no facts
+            assert ("reply in it from then on" in prompt) == switching
+            assert len(prompt.encode()) < 5000, (language, len(prompt.encode()))  # concise: low token cost
+        if language != "English":  # English words stay in English letters so they're spoken as English
+            assert "English letters" in prompt and "sir" in prompt
 
+
+def test_hindi_guide_follows_the_agents_gender():
+    from app.bolna import build_system_prompt
+    campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s", "language": "Hindi"}
+    assert "बोल रही हूँ" in build_system_prompt(campaign, "Kavya", female=True)
+    male = build_system_prompt(campaign, "Arjun")
+    assert "बोल रहा हूँ" in male and "समझ सकता हूँ" in male and "रही" not in male
+
+
+def test_payload_sends_the_campaign_language_guide(settings):
+    from app.bolna import LANGUAGES, load_voices
+    kavya = load_voices(settings.voices_path)[1]
+    for language in LANGUAGES:
+        payload = build_agent_payload(settings.bolna_agent_template,
+                                      {"id": "abcdefgh123", "business_name": "A", "product_details": "p",
+                                       "sales_instructions": "s", "language": language}, None, kavya)
+        prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
+        assert MARKERS[language] in prompt and sum(m in prompt for m in MARKERS.values()) == 1
+        if language == "Hindi":
+            assert "बोल रही हूँ" in prompt  # Kavya is female
 
 
 def test_search_engines_can_crawl_public_pages(client, settings):

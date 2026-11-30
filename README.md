@@ -84,9 +84,13 @@ and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which spe
 
 - Speech recognition: Deepgram for English (template), Sarvam `saaras:v3` for Indian languages, each with
   its default speech detection.
-- **Colloquial speech:** the sales script opens with "sound like a local person chatting, never like a newsreader"
-  and gives, for every language, bookish sentences next to how people really say them, in that language's script
-  (`COLLOQUIAL_EXAMPLES` in `app/bolna.py`). The agent's replies are written by Google
+- **Native speech, one guide per language** (`app/languages.py`): English (Indian English), Hindi (everyday
+  Hinglish, "आप"/"जी"), Tamil (Chennai pechu Tamil, "-ங்க" endings), Telugu (Hyderabad Telugu, "అండి"/"గారు") and
+  Kannada (Bengaluru Kannada, "ಅವ್ರೇ"). Each has its own style, vocabulary, sentence shape, respect forms and
+  fillers, plus a greeting, an offer with an objection, and a closing as examples (style only: facts come from the
+  campaign). Only the campaign language's guide is sent to the agent, so the prompt stays around 3-4 KB; if the
+  customer switches language, a one-line rule tells the AI to speak the new one the everyday local way. Hindi
+  verbs follow the agent's gender (बोल रहा/रही हूँ). The agent's replies are written by Google
   `gemini-3.5-flash` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if the
   Bolna account doesn't offer it, OpenAI `gpt-4o-mini` is used (`FALLBACK_LLM`).
 - **Opening line:** if left empty, a greeting in the call language introduces the agent by name
