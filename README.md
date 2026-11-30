@@ -74,27 +74,42 @@ Restore: `gpg -d intuvora-DATE.sql.gz.gpg | gunzip | psql "$DATABASE_URL"`.
 ### AI agents
 
 Customers choose between two agents in `app/voices.json`; the campaign's calls use the chosen one. Same settings
-and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which speak all nine call languages
-(English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati) natively:
+and sales script, different voice. Each agent uses a Sarvam **Bulbul V4 Flash** voice tuned for the call
+language where Sarvam has one (more natural and expressive, faster to start speaking and cheaper than v3), and
+its Bulbul v3 voice otherwise. V4 Flash voices are separate people per language, so each agent has one per
+language (`v4_voices`), chosen in conversational, sales or customer-call styles:
 
-| Agent | Voice |
-|---|---|
-| **Arjun** (male) | Sarvam Shubh (`shubh`) |
-| **Kavya** (female) | Sarvam Simran (`simran`), young and lively; the voice behind Sarvam's sales styles |
+| Language | Arjun (male) | Kavya (female) |
+|---|---|---|
+| English | `dev_en_conversational` | `simran_en_sales` |
+| Hindi | `shubh_hi_customer` | `simran_hi_sales` |
+| Tamil | `aravind_ta_ads` | v3 `simran` (no female V4 Tamil voice) |
+| Telugu | v3 `shubh` (the only male V4 Telugu voice is a narrator) | `kavitha_te_conversation` |
+| Kannada | `chetan_kn_conversation` | `chaitra_kn_conversation` |
+| Malayalam | v3 `shubh` (no V4 Malayalam voices) | v3 `simran` |
+| Marathi / Bengali / Gujarati | `nilesh_mr_` / `arnab_bn_` / `bhavik_gu_conversation` | `ishita_mr_` / `roopa_bn_` / `pooja_gu_conversational` |
+
+If Bolna refuses a V4 voice, the agent is created with its v3 voice (Shubh / Simran) instead; the server log's
+`Bolna agent created: ... voice=...` line shows which one a campaign uses. To change a voice, replace its ID in
+`v4_voices` (the full list is on Sarvam's Voices page; V4 IDs look like `<name>_<language>_<style>`).
 
 - Speech recognition: Deepgram for English (template), Sarvam `saaras:v3` for Indian languages, each with
   its default speech detection.
 - **Colloquial speech:** the sales script opens with "sound like a local person chatting, never like a newsreader"
   and gives, for every language, bookish sentences next to how people really say them, in that language's script
   (`COLLOQUIAL_EXAMPLES` in `app/bolna.py`). The agent's replies are written by Google
-  `gemini-3.5-flash` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if the
-  Bolna account doesn't offer it, OpenAI `gpt-4o-mini` is used (`FALLBACK_LLM`).
+  `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`):
+  quick to reply and about a fifth of the price of `gemini-3.5-flash`. If the Bolna account doesn't offer it,
+  `gemini-3.5-flash`, then OpenAI `gpt-4o-mini`, are used (`FALLBACK_LLMS`).
+- **Prompt size:** the AI re-reads the whole script on every reply, so it is kept short: full speaking examples
+  only for the call language (one line of style for each language it may switch to), and the customer's name and
+  details at the very end, so everything above them is identical on every call of a campaign and can be cached.
 - **Opening line:** if left empty, a greeting in the call language introduces the agent by name
   (`DEFAULT_GREETINGS`); the setup page shows it and warns when a typed line is in English letters for a
   non-English call. "Can you hear me?" check-ins are in the campaign language.
 - **Call handling** (`app/bolna_agent_template.json`): voicemail detection off (it hung up on real people),
   no background "hmm"s, a customer's turn ends after a 0.5 s pause (English),
-  hang up after 20 s of silence, calls up to 10 minutes.
+  hang up after 15 s of silence, calls up to 10 minutes.
 - **Language switching:** one Sarvam `saaras:v3` transcriber in auto-detect mode (language `unknown`)
   recognises whichever language the customer speaks; after each reply Bolna points the Sarvam voice at that
   language, and the AI answers in it. The call starts in the campaign's language. (Bolna's per-language
@@ -108,8 +123,8 @@ and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which spe
   voice pronounces them properly; everyday English words stay in English.
 - `name` is what customers see and how the agent introduces itself on calls.
 - `sample_url`: a link to a short sample of the voice, to show a play button.
-- Other `bulbul:v3` voices: female `ritu`, `kavya`, `priya`, `neha`, `pooja`, `ishita`, `shreya`; male `aditya`,
-  `rahul`, `rohan`, `amit`, `dev`, `varun` (change `voice` and `voice_id`). `bulbul:v2` voices no longer work.
+- Other `bulbul:v3` voices (the fallback, `provider_config`): female `ritu`, `kavya`, `priya`, `neha`, `pooja`,
+  `ishita`, `shreya`; male `aditya`, `rahul`, `rohan`, `amit`, `dev`, `varun`. `bulbul:v2` voices no longer work.
 
 ### Outcomes
 
@@ -122,7 +137,7 @@ Calls nobody spoke on show **No answer**, as do unanswered and busy calls.
 effort) reads each answered call's transcript once and returns `callback_time` and `key_points` as JSON
 (`app/extract.py`); its answers stand. Outcome is not sent to Claude: it comes from Bolna (summary lines or
 Extractions) or a keyword guess from the summary. Without the key, Call booked for and Key points use whatever
-Bolna returns. Calls
+Bolna returns, and Bolna Extractions are set up on each agent; with the key they are skipped (not needed). Calls
 nobody spoke on are "No answer" and are not sent to Claude. Server log: `call read by Claude: ...`.
 
 ### Bolna
