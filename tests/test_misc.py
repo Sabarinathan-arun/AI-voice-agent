@@ -288,7 +288,8 @@ def test_result_questions_attached_to_each_new_agent(settings):
     campaign = {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[1]) == "agent-7"
-    assert [path for _, path, _ in calls] == ["/v2/agent", "/agent/agent-7/extraction-categories"] + ["/dispositions/"] * 3
+    assert [path for _, path, _ in calls] == (["/v2/agent", "/agent/agent-7/extraction-categories"]
+                                              + ["/dispositions/"] * 3 + ["/v2/agent/agent-7"])  # voice check
     assert calls[1][2] == {"name": EXTRACTION_CATEGORY, "model": "gpt-4.1-mini"}
     dispositions = {body["name"]: body for _, path, body in calls if path == "/dispositions/"}
     assert set(dispositions) == {"outcome", "callback_time", "key_points"}
@@ -508,3 +509,29 @@ def test_indian_languages_use_their_own_respect_words_and_bridges():
             # "sir"/"madam" only appear in the rule telling the agent not to say them (Tamil voice says "saar").
             assert 'No "sir/madam"' in guide, language
             assert len(re.findall(r"\bsir\b", guide)) == 1, language
+
+
+
+def test_voice_bolna_saved_is_logged(settings, caplog):
+    import logging
+    from app.bolna import BolnaClient, load_voices
+    saved = {"voice_id": "priya"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"agent_config": {"tasks": [{"tools_config": {"synthesizer": {
+                "provider": "sarvam", "provider_config": {**saved, "model": "bulbul:v3"}}}}]}})
+        return httpx.Response(201, json={"agent_id": "a1", "id": "x"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    kavya = load_voices(settings.voices_path)[1]
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Tamil"}
+    with caplog.at_level(logging.INFO):
+        client.create_agent(campaign, None, kavya)
+    assert "asked for priya, Bolna saved provider=sarvam voice_id=priya" in caplog.text
+    saved["voice_id"] = "simran"  # Bolna replaced the voice: logged as a warning
+    caplog.clear()
+    client.create_agent(campaign, None, kavya)
+    assert any(r.levelname == "WARNING" and "voice_id=simran" in r.getMessage() for r in caplog.records)

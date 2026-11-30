@@ -290,7 +290,25 @@ class BolnaClient:
         if not agent_id:
             raise BolnaError(f"Bolna did not return an agent_id: {data}")
         self.add_extractions(agent_id)
+        self.log_stored_voice(agent_id, voice)
         return agent_id
+
+    def log_stored_voice(self, agent_id: str, voice: dict | None) -> None:
+        """Read the agent back and log the voice Bolna actually saved, next to the one that was asked for, so a
+        voice Bolna replaced or ignored shows up in Render's logs."""
+        wanted = ((voice or {}).get("provider_config") or {}).get("voice_id")
+        try:
+            agent = self._request("GET", f"/v2/agent/{agent_id}")
+        except BolnaError as exc:
+            log.warning("could not read back Bolna agent %s to check its voice: %s", agent_id, exc)
+            return
+        tasks = (agent.get("agent_config") or agent).get("tasks") or agent.get("tasks") or [{}]
+        synth = ((tasks[0] or {}).get("tools_config") or {}).get("synthesizer") or {}
+        config = synth.get("provider_config") or {}
+        stored = config.get("voice_id") or config.get("voice")
+        (log.info if not wanted or stored == wanted else log.warning)(
+            "Bolna agent %s voice: asked for %s, Bolna saved provider=%s voice_id=%s voice=%s model=%s",
+            agent_id, wanted, synth.get("provider"), config.get("voice_id"), config.get("voice"), config.get("model"))
 
     def add_extractions(self, agent_id: str) -> bool:
         """Attach the result questions (EXTRACTIONS) to the agent: an extraction category, then one disposition per
