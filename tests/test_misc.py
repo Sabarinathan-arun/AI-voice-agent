@@ -150,7 +150,7 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
         for language, code in LANGUAGES.items():
             synth, transcriber, prompt = tools(language, voice_id)
             # Bulbul V4 Flash voice tuned for the language where the agent has one, else its Bulbul v3 voice.
-            persona = voices[voice_id].get("v4_voices", {}).get(language)
+            persona = voices[voice_id]["v4_voices"].get(language)
             expected = {"voice": persona.split("_")[0].title(), "voice_id": persona, "model": "bulbul:v4-flash"} \
                 if persona else {"voice": speaker.title(), "voice_id": speaker, "model": "bulbul:v3"}
             assert synth["provider"] == "sarvam" and synth["provider_config"] == {**expected, "speed": 1,
@@ -242,7 +242,8 @@ def test_falls_back_to_a_smaller_ai_model_if_bolna_lacks_it(settings):
     campaign = {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-11"
-    assert models == [("google", "gemini-3.5-flash"), ("openai", "gpt-4o-mini")]
+    # Google isn't enabled at all, so its other model is skipped too.
+    assert models == [("google", "gemini-3.5-flash-lite"), ("openai", "gpt-4o-mini")]
 
 
 def test_sales_script_shows_colloquial_examples_in_native_script(settings):
@@ -256,7 +257,7 @@ def test_sales_script_shows_colloquial_examples_in_native_script(settings):
     assert COLLOQUIAL_EXAMPLES["Hindi"][0][1] not in prompt and "spoken Telugu" in prompt
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
-    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash")
+    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash-lite")
 
 
 def test_opening_line_and_check_in_are_in_the_call_language(settings):
@@ -466,7 +467,6 @@ def test_other_addresses_move_to_the_main_one_and_homepage_hands_sign_in_to_logi
 
 
 def test_v4_voice_falls_back_to_v3_and_model_to_the_next_one(settings):
-    # V4 voices are optional (voices.json "v4_voices"); a refused one falls back to the agent's v3 voice.
     from app.bolna import BolnaClient, load_voices
     sent = []
 
@@ -476,18 +476,17 @@ def test_v4_voice_falls_back_to_v3_and_model_to_the_next_one(settings):
         sent.append((synth["model"], llm["model"]))
         if synth["model"] == "bulbul:v4-flash":
             return httpx.Response(400, json={"message": "Invalid speaker for this model"})
-        if llm["model"] == "gemini-3.5-flash":
-            return httpx.Response(400, json={"message": "Model gemini-3.5-flash is not supported"})
+        if llm["model"] == "gemini-3.5-flash-lite":
+            return httpx.Response(400, json={"message": "Model gemini-3.5-flash-lite is not supported"})
         return httpx.Response(200, json={"agent_id": "agent-5"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k", anthropic_api_key="a"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
     campaign = {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p", "sales_instructions": "s",
                 "language": "Hindi"}
-    voice = {**load_voices(settings.voices_path)[0], "v4_voices": {"Hindi": "shubh_hi_customer"}}
-    assert client.create_agent(campaign, None, voice) == "agent-5"
-    assert sent == [("bulbul:v4-flash", "gemini-3.5-flash"), ("bulbul:v3", "gemini-3.5-flash"),
-                    ("bulbul:v4-flash", "gpt-4o-mini"), ("bulbul:v3", "gpt-4o-mini")]
+    assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-5"
+    assert sent == [("bulbul:v4-flash", "gemini-3.5-flash-lite"), ("bulbul:v3", "gemini-3.5-flash-lite"),
+                    ("bulbul:v4-flash", "gemini-3.5-flash"), ("bulbul:v3", "gemini-3.5-flash")]
     # With Claude filling the result columns, no Bolna Extractions are set up (only /v2/agent was called).
 
 
