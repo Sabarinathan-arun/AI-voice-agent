@@ -29,15 +29,11 @@ TERMINAL_STATUSES = {
 }
 
 # Call languages offered on the setup form -> language code.
-LANGUAGES = {
-    "English": "en", "Hindi": "hi", "Tamil": "ta", "Telugu": "te", "Kannada": "kn",
-    "Malayalam": "ml", "Marathi": "mr", "Bengali": "bn", "Gujarati": "gu",
-}
+LANGUAGES = {"English": "en", "Hindi": "hi", "Tamil": "ta", "Telugu": "te", "Kannada": "kn"}
 # The language's own script: the AI writes in it so the voice pronounces words properly.
 SCRIPTS = {
     "Hindi": "Devanagari (हिंदी)", "Tamil": "Tamil script (தமிழ்)", "Telugu": "Telugu script (తెలుగు)",
-    "Kannada": "Kannada script (ಕನ್ನಡ)", "Malayalam": "Malayalam script (മലയാളം)",
-    "Marathi": "Devanagari (मराठी)", "Bengali": "Bengali script (বাংলা)", "Gujarati": "Gujarati script (ગુજરાતી)",
+    "Kannada": "Kannada script (ಕನ್ನಡ)",
 }
 # English words Indians say in English even mid-sentence in their own language; written in English letters so the
 # voice says them as English (not "saar" for sir).
@@ -49,10 +45,6 @@ MIXED_EXAMPLES = {
     "Tamil": "சரி sir, உங்களுக்கு ஒரு நல்ல offer இருக்கு. ரெண்டு minute பேசலாமா?",
     "Telugu": "అలాగే sir, మీ కోసం ఒక మంచి offer ఉంది. రెండు minutes మాట్లాడొచ్చా?",
     "Kannada": "ಸರಿ sir, ನಿಮಗೆ ಒಂದು ಒಳ್ಳೆ offer ಇದೆ. ಎರಡು minute ಮಾತಾಡಬಹುದಾ?",
-    "Malayalam": "ശരി sir, നിങ്ങൾക്ക് ഒരു നല്ല offer ഉണ്ട്. രണ്ട് minute സംസാരിക്കാമോ?",
-    "Marathi": "हो sir, तुमच्यासाठी एक मस्त offer आहे. दोन minute बोलू शकतो का?",
-    "Bengali": "আচ্ছা sir, আপনার জন্য একটা ভালো offer আছে। দু minute কথা বলা যাবে?",
-    "Gujarati": "હા sir, તમારા માટે એક સરસ offer છે. બે minute વાત કરી શકીએ?",
 }
 # Formal or technical native words people avoid on a call -> the English word they actually say.
 ENGLISH_SWAPS = {
@@ -60,10 +52,6 @@ ENGLISH_SWAPS = {
     "Tamil": {"தள்ளுபடி": "discount", "முன்பதிவு": "booking", "கட்டணம்": "charges", "உத்தரவாதம்": "warranty"},
     "Telugu": {"రాయితీ": "discount", "చెల్లింపు": "payment", "హామీ": "warranty", "నమోదు": "registration"},
     "Kannada": {"ರಿಯಾಯಿತಿ": "discount", "ಪಾವತಿ": "payment", "ಖಾತರಿ": "warranty", "ನೋಂದಣಿ": "registration"},
-    "Malayalam": {"കിഴിവ്": "discount", "പണമടയ്ക്കൽ": "payment", "സൗകര്യം": "facility", "നടപടിക്രമം": "process"},
-    "Marathi": {"सवलत": "discount", "भरणा": "payment", "प्रक्रिया": "process", "नोंदणी": "registration"},
-    "Bengali": {"ছাড়": "discount", "অর্থপ্রদান": "payment", "প্রক্রিয়া": "process", "নিবন্ধন": "registration"},
-    "Gujarati": {"છૂટ": "discount", "ચુકવણી": "payment", "પ્રક્રિયા": "process", "નોંધણી": "registration"},
 }
 # Speech recognition for Indian languages: Sarvam saaras:v3 (with Bolna's default speech detection, which is
 # tuned for phone audio). English keeps the template's transcriber (Deepgram).
@@ -79,16 +67,11 @@ DEFAULT_GREETINGS = {
     "Tamil": "வணக்கம் {customer_name}, நான் {business_name}-ல இருந்து {agent} பேசுறேன். ஒரு ரெண்டு நிமிஷம் பேசலாமா?",
     "Telugu": "నమస్తే {customer_name} గారు, నేను {business_name} నుంచి {agent} మాట్లాడుతున్నాను. ఒక రెండు నిమిషాలు మాట్లాడొచ్చా?",
     "Kannada": "ನಮಸ್ಕಾರ {customer_name}, ನಾನು {business_name} ಇಂದ {agent} ಮಾತಾಡ್ತಿದೀನಿ. ಒಂದು ಎರಡು ನಿಮಿಷ ಮಾತಾಡಬಹುದಾ?",
-    "Malayalam": "ഹലോ {customer_name}, ഞാൻ {business_name}-ൽ നിന്ന് {agent} ആണ് വിളിക്കുന്നത്. ഒരു രണ്ട് മിനിറ്റ് സംസാരിക്കാമോ?",
-    "Marathi": "नमस्कार {customer_name}, मी {business_name} मधून {agent} बोलतोय. दोन मिनिटं बोलायला वेळ आहे का?",
-    "Bengali": "নমস্কার {customer_name}, আমি {business_name} থেকে {agent} বলছি। দু মিনিট কথা বলা যাবে?",
-    "Gujarati": "નમસ્તે {customer_name}, હું {business_name} માંથી {agent} બોલું છું. બે મિનિટ વાત કરી શકીએ?",
 }
 # Said when the customer goes quiet, in the language the call is in at that moment.
 STILL_THERE = {
     "en": "Hello, can you hear me?", "hi": "हेलो, आवाज़ आ रही है?", "ta": "ஹலோ, கேக்குதா?",
-    "te": "హలో, వినిపిస్తుందా?", "kn": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?", "ml": "ഹലോ, കേൾക്കുന്നുണ്ടോ?",
-    "mr": "हॅलो, ऐकू येतंय का?", "bn": "হ্যালো, শুনতে পাচ্ছেন?", "gu": "હેલો, સંભળાય છે?",
+    "te": "హలో, వినిపిస్తుందా?", "kn": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?",
 }
 # Used if the Bolna account doesn't offer the template's AI model (Gemini).
 FALLBACK_LLM = {"provider": "openai", "family": "openai", "model": "gpt-4o-mini"}
@@ -125,53 +108,66 @@ EXTRACTIONS = [
 
 # How people really talk on the phone in each language: spoken forms, not the written/textbook grammar.
 SPOKEN_STYLE = {
-    "Hindi": "Use everyday Hindustani/Hinglish, not shuddh Hindi: say \"thank you\" or \"shukriya\" rather than "
-             "\"dhanyavaad\", \"please\" rather than \"kripya\", \"achha\", \"theek hai\", \"haan ji\".",
-    "Tamil": "Use spoken Tamil (pechu Tamil), not written Tamil: \"irukku\" not \"irukkiradhu\", \"sollunga\" not "
-             "\"sollungal\", \"pannreengala\" not \"seigireergala\"; \"seri\", \"aamaa\" and some English words are normal.",
-    "Telugu": "Use spoken Telugu, not bookish Telugu: \"enti\" not \"emiti\", \"cheppandi\", \"sare\", \"avunu andi\"; "
-              "mixing common English words is normal.",
-    "Kannada": "Use spoken Kannada, not written Kannada: shortened forms like \"maadtira\" instead of \"maaduttira\", "
-               "\"heli\", \"sari\", \"howdu\"; mixing common English words is normal.",
-    "Malayalam": "Use spoken Malayalam with the short everyday forms people use on calls, not literary Malayalam; "
-                 "\"sheri\", \"aano\" and common English words are normal.",
-    "Marathi": "Use everyday spoken Marathi, not formal Marathi; \"haan\", \"bara\", \"chalel\" and common English words "
-               "are normal.",
-    "Bengali": "Use everyday spoken Bengali (cholito bhasha), never the old formal style; \"accha\", \"thik ache\" and "
-               "common English words are normal.",
-    "Gujarati": "Use everyday spoken Gujarati, not formal Gujarati; \"haa\", \"saru\", \"barabar\" and common English "
-                "words are normal.",
-    "English": "Use simple, friendly Indian English as spoken on a phone call, not formal written English.",
+    "Hindi": "Use everyday Hindustani/Hinglish as people speak it in Delhi or Mumbai, not shuddh Hindi: \"thank you\" "
+             "or \"shukriya\" not \"dhanyavaad\", \"please\" not \"kripya\", \"price\" not \"mulya\". Say \"aap\" "
+             "and add \"ji\" for respect. Natural fillers: \"haan ji\", \"achha\", \"bilkul\", \"dekhiye\", \"theek "
+             "hai\". Soft requests: \"bata dijiye na\", \"ek baar dekh lijiye\".",
+    "Tamil": "Use spoken Tamil (pechu Tamil) as people talk in Chennai, not written Tamil: \"irukku\" not "
+             "\"irukkiradhu\", \"varuthu\" not \"varugiradhu\", \"pannreengala\" not \"seigireergala\". Respectful "
+             "\"-nga\" endings: \"sollunga\", \"irunga\", \"seringa\". Natural fillers: \"aamaa\", \"seri\", "
+             "\"paarunga\", \"apdiyaa\". Common English words are normal.",
+    "Telugu": "Use spoken Telugu as people talk in Hyderabad, not bookish Telugu: \"enti\" not \"emiti\", "
+              "\"vastaaru\", \"chestaaru\". Add \"andi\" for respect: \"cheppandi\", \"sare andi\", \"avunandi\". "
+              "Natural fillers: \"avunu\", \"sare\", \"chudandi\", \"ante\", \"kada\". Mixing common English words is "
+              "normal.",
+    "Kannada": "Use spoken Kannada as people talk in Bengaluru, not written Kannada: \"maadtira\" not \"maaduttira\", "
+               "\"aagutte\" not \"aaguttade\", \"bartini\". Use \"neevu\" and polite endings: \"heli\", \"nodi\". "
+               "Natural fillers: \"howdu\", \"sari\", \"aytu\", \"nodi\", \"alva\". Mixing common English words is "
+               "normal.",
+    "English": "Use simple, friendly Indian English as spoken on a phone call, not formal written English or American "
+               "slang: \"Sure\", \"No problem\", \"Actually...\", \"just two minutes\", \"shall I...?\".",
 }
 
 # Bookish sentence -> how a local person says it on a call, in the language's own script. The AI copies these.
 COLLOQUIAL_EXAMPLES = {
     "English": [("Would you have some time available to discuss our offering?", "Got two minutes? I'll be quick."),
-                ("We would like to inform you about a special offer.", "We've got a really good offer for you.")],
+                ("We would like to inform you about a special offer.", "We've got a really good offer for you."),
+                ("The cost of the product is one lakh fifty thousand rupees.", "It comes to around one and a half lakh."),
+                ("I understand your concern regarding the price.", "Yeah, I get it, price matters."),
+                ("When would be a convenient time for our representative to visit?",
+                 "When can our person come over? Tomorrow okay?"),
+                ("Thank you for your valuable time.", "Thanks a lot, have a nice day!")],
     "Hindi": [("क्या आपके पास कुछ समय उपलब्ध है?", "आपके पास दो मिनट हैं क्या?"),
               ("हम आपको एक विशेष प्रस्ताव देना चाहते हैं।", "आपके लिए एक बढ़िया offer है।"),
+              ("इस उत्पाद का मूल्य डेढ़ लाख रुपये है।", "इसका price करीब डेढ़ लाख पड़ता है।"),
+              ("मैं आपकी चिंता समझ सकता हूँ।", "हाँ जी, आपकी बात सही है, price तो देखना पड़ता है।"),
+              ("हमारे प्रतिनिधि आपसे कब मिल सकते हैं?", "हमारी team कब आ जाए? कल ठीक रहेगा?"),
+              ("कृपया अपना पता बताइए।", "अपना address बता दीजिए ना।"),
               ("धन्यवाद, आपका दिन शुभ हो।", "ठीक है जी, thank you!")],
     "Tamil": [("உங்களிடம் சிறிது நேரம் இருக்கிறதா?", "ஒரு ரெண்டு நிமிஷம் பேசலாமா?"),
               ("நாங்கள் உங்களுக்கு ஒரு சிறப்பு சலுகையை வழங்க விரும்புகிறோம்.", "உங்களுக்காக ஒரு நல்ல offer இருக்கு."),
-              ("நீங்கள் எப்போது வசதியாக இருப்பீர்கள்?", "உங்களுக்கு எப்போ free-ஆ இருக்கும்?")],
+              ("இந்த பொருளின் விலை ஒன்றரை லட்சம் ரூபாய்.", "இதோட price ஒன்றரை லட்சம் வரும்."),
+              ("உங்கள் கவலையை நான் புரிந்துகொள்கிறேன்.", "புரியுதுங்க, price முக்கியம் தான்."),
+              ("நீங்கள் எப்போது வசதியாக இருப்பீர்கள்?", "உங்களுக்கு எப்போ free-ஆ இருக்கும்?"),
+              ("எங்கள் பிரதிநிதி உங்களை எப்போது சந்திக்கலாம்?", "எங்க ஆள் எப்போ வரட்டும்? நாளைக்கு okay-வா?"),
+              ("தயவுசெய்து உங்கள் முகவரியை கூறுங்கள்.", "உங்க address கொஞ்சம் சொல்லுங்க."),
+              ("நன்றி, உங்கள் நாள் இனிதாக அமையட்டும்.", "சரிங்க, thank you!")],
     "Telugu": [("మీకు కొంత సమయం లభ్యమవుతుందా?", "ఒక రెండు నిమిషాలు మాట్లాడొచ్చా?"),
                ("మేము మీకు ఒక ప్రత్యేక ఆఫర్ అందించాలనుకుంటున్నాము.", "మీ కోసం ఒక మంచి offer ఉందండి."),
-               ("మీకు ఎప్పుడు అనుకూలంగా ఉంటుంది?", "మీకు ఎప్పుడు free గా ఉంటుంది?")],
+               ("ఈ ఉత్పత్తి ధర ఒకటిన్నర లక్షల రూపాయలు.", "దీని price దాదాపు ఒకటిన్నర లక్ష అవుతుందండి."),
+               ("మీ ఆందోళనను నేను అర్థం చేసుకోగలను.", "అర్థమైందండి, price ముఖ్యమే కదా."),
+               ("మీకు ఎప్పుడు అనుకూలంగా ఉంటుంది?", "మీకు ఎప్పుడు free గా ఉంటుంది?"),
+               ("మా ప్రతినిధి మిమ్మల్ని ఎప్పుడు కలవవచ్చు?", "మా వాళ్ళు ఎప్పుడు రావొచ్చండి? రేపు okay నా?"),
+               ("దయచేసి మీ చిరునామా తెలియజేయండి.", "మీ address ఒకసారి చెప్తారా?"),
+               ("ధన్యవాదాలు, మీ రోజు శుభంగా ఉండాలి.", "సరేనండి, thank you!")],
     "Kannada": [("ನಿಮ್ಮ ಬಳಿ ಸ್ವಲ್ಪ ಸಮಯ ಇದೆಯೇ?", "ಒಂದು ಎರಡು ನಿಮಿಷ ಮಾತಾಡಬಹುದಾ?"),
                 ("ನಾವು ನಿಮಗೆ ಒಂದು ವಿಶೇಷ ಕೊಡುಗೆಯನ್ನು ನೀಡಲು ಬಯಸುತ್ತೇವೆ.", "ನಿಮಗೋಸ್ಕರ ಒಂದು ಒಳ್ಳೆ offer ಇದೆ."),
-                ("ನಿಮಗೆ ಯಾವಾಗ ಅನುಕೂಲವಾಗುತ್ತದೆ?", "ನಿಮಗೆ ಯಾವಾಗ free ಇರುತ್ತೆ?")],
-    "Malayalam": [("താങ്കൾക്ക് അല്പം സമയം ലഭ്യമാണോ?", "ഒരു രണ്ട് മിനിറ്റ് സംസാരിക്കാമോ?"),
-                  ("ഞങ്ങൾ താങ്കൾക്ക് ഒരു പ്രത്യേക ഓഫർ നൽകാൻ ആഗ്രഹിക്കുന്നു.", "നിങ്ങൾക്ക് വേണ്ടി ഒരു നല്ല offer ഉണ്ട്."),
-                  ("താങ്കൾക്ക് എപ്പോഴാണ് സൗകര്യം?", "എപ്പോഴാ നിങ്ങൾക്ക് free?")],
-    "Marathi": [("आपल्याकडे थोडा वेळ उपलब्ध आहे का?", "दोन मिनिटं बोलू शकतो का?"),
-                ("आम्ही आपल्याला एक विशेष प्रस्ताव देऊ इच्छितो.", "तुमच्यासाठी एक मस्त offer आहे."),
-                ("आपल्याला केव्हा सोयीचे होईल?", "तुम्हाला कधी free वेळ आहे?")],
-    "Bengali": [("আপনার কাছে কি কিছু সময় উপলব্ধ আছে?", "দু মিনিট কথা বলা যাবে?"),
-                ("আমরা আপনাকে একটি বিশেষ প্রস্তাব দিতে চাই।", "আপনার জন্য একটা ভালো offer আছে।"),
-                ("আপনার কখন সুবিধা হবে?", "কখন free থাকবেন?")],
-    "Gujarati": [("શું આપની પાસે થોડો સમય ઉપલબ્ધ છે?", "બે મિનિટ વાત કરી શકીએ?"),
-                 ("અમે આપને એક વિશેષ પ્રસ્તાવ આપવા માંગીએ છીએ.", "તમારા માટે એક સરસ offer છે."),
-                 ("આપને ક્યારે અનુકૂળ રહેશે?", "તમે ક્યારે free છો?")],
+                ("ಈ ಉತ್ಪನ್ನದ ಬೆಲೆ ಒಂದೂವರೆ ಲಕ್ಷ ರೂಪಾಯಿಗಳು.", "ಇದರ price ಸುಮಾರು ಒಂದೂವರೆ ಲಕ್ಷ ಆಗುತ್ತೆ."),
+                ("ನಿಮ್ಮ ಚಿಂತೆಯನ್ನು ನಾನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳುತ್ತೇನೆ.", "ಅರ್ಥ ಆಯ್ತು, price ಮುಖ್ಯ ಅಲ್ವಾ."),
+                ("ನಿಮಗೆ ಯಾವಾಗ ಅನುಕೂಲವಾಗುತ್ತದೆ?", "ನಿಮಗೆ ಯಾವಾಗ free ಇರುತ್ತೆ?"),
+                ("ನಮ್ಮ ಪ್ರತಿನಿಧಿ ನಿಮ್ಮನ್ನು ಯಾವಾಗ ಭೇಟಿ ಮಾಡಬಹುದು?", "ನಮ್ಮವರು ಯಾವಾಗ ಬರ್ಲಿ? ನಾಳೆ okay ನಾ?"),
+                ("ದಯವಿಟ್ಟು ನಿಮ್ಮ ವಿಳಾಸವನ್ನು ತಿಳಿಸಿ.", "ನಿಮ್ಮ address ಸ್ವಲ್ಪ ಹೇಳ್ತೀರಾ?"),
+                ("ಧನ್ಯವಾದಗಳು, ನಿಮ್ಮ ದಿನ ಶುಭವಾಗಲಿ.", "ಸರಿ, thank you!")],
 }
 
 SINGLE_BRACE_VAR = re.compile(r"(?<!\{)\{(\w+)\}(?!\})")
@@ -240,7 +236,8 @@ def _language_rules(language: str, switch_languages: bool) -> str:
 
 
 def _examples(language: str) -> str:
-    return "\n".join(f'    Not: "{bookish}"  ->  Say: "{spoken}"' for bookish, spoken in COLLOQUIAL_EXAMPLES[language])
+    examples = COLLOQUIAL_EXAMPLES.get(language, COLLOQUIAL_EXAMPLES["English"])  # an old campaign's language
+    return "\n".join(f'    Not: "{bookish}"  ->  Say: "{spoken}"' for bookish, spoken in examples)
 
 
 def _spoken_styles(language: str, switch_languages: bool) -> str:
@@ -322,8 +319,6 @@ def default_greeting(language: str, voice: dict | None = None) -> str:
     female = (voice or {}).get("gender") == "Female"
     text = DEFAULT_GREETINGS.get(language, DEFAULT_GREETINGS["English"])
     text = text.replace("{rahi}", "रही" if female else "रहा")
-    if language == "Marathi" and female:
-        text = text.replace("बोलतोय", "बोलतेय")
     agent = (voice or {}).get("name")
     if agent:
         return text.replace("{agent}", agent)

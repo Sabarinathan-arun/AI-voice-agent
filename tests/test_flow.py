@@ -167,6 +167,18 @@ def test_unknown_language_rejected(client):
     signup(client)
     cid = client.post("/api/campaigns").json()["campaign_id"]
     assert client.put(f"/api/campaigns/{cid}/setup", json={**SETUP, "language": "Klingon"}).status_code == 422
+    assert client.put(f"/api/campaigns/{cid}/setup", json={**SETUP, "language": "Malayalam"}).status_code == 422
+    assert client.get("/api/config").json()["languages"] == ["English", "Hindi", "Tamil", "Telugu", "Kannada"]
+
+
+def test_campaign_set_up_in_a_retired_language_asks_for_a_new_one(client, bolna, payments):
+    signup(client)
+    top_up(client, payments, 500)
+    cid = ready_campaign(client)
+    client.store.update_campaign(cid, language="Malayalam")  # saved before Malayalam was retired
+    res = client.post(f"/api/campaigns/{cid}/start")
+    assert res.status_code == 422 and "no longer offered" in res.json()["detail"]
+    assert not bolna.agents
 
 
 def test_call_timeout(client, bolna, payments):

@@ -74,8 +74,8 @@ Restore: `gpg -d intuvora-DATE.sql.gz.gpg | gunzip | psql "$DATABASE_URL"`.
 ### AI agents
 
 Customers choose between two agents in `app/voices.json`; the campaign's calls use the chosen one. Same settings
-and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which speak all nine call languages
-(English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati) natively:
+and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which speak all five call languages
+(English, Hindi, Tamil, Telugu, Kannada) natively:
 
 | Agent | Voice |
 |---|---|

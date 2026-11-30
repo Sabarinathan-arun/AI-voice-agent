@@ -264,7 +264,6 @@ def test_opening_line_and_check_in_are_in_the_call_language(settings):
     assert tamil.startswith("வணக்கம் {{customer_name}}") and "Kavya பேசுறேன்" in tamil and "Sunrise Solar" in tamil
     assert "बोल रही हूँ" in build_welcome_message({**base, "language": "Hindi"}, kavya)   # she
     assert "बोल रहा हूँ" in build_welcome_message({**base, "language": "Hindi"}, arjun)   # he
-    assert "बोलतेय" in build_welcome_message({**base, "language": "Marathi"}, kavya)
     assert build_welcome_message({**base, "language": "English"}, arjun) == (
         "Hi {{customer_name}}, this is Arjun from Sunrise Solar. Got two minutes?")
     # No agent name: no placeholder or repeated business name.

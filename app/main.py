@@ -354,6 +354,9 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
         require_status(campaign, "setup")
         if not (campaign["business_name"] and campaign["product_details"] and campaign["sales_instructions"]):
             raise HTTPException(422, "Complete the sales setup first.")
+        if (campaign.get("language") or "English") not in LANGUAGES:  # set up before a language was retired
+            raise HTTPException(422, f"{campaign['language']} is no longer offered. Choose one of "
+                                     f"{', '.join(LANGUAGES)} in the sales setup and save it.")
         if not store.get_leads(campaign_id):
             raise HTTPException(422, "Upload leads first.")
         if accounts.balance(user["id"]) < settings.low_balance_paise:
