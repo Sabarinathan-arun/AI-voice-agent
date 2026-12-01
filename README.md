@@ -95,8 +95,7 @@ and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which spe
   via commas and "..."), listening and interruptions, and the call flow; a prompt is about 5-6 KB. Hindi verbs
   follow the agent's gender (बोल रहा/रही हूँ). The agent's replies are written by Google
   `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
-  Bolna refuses it, `gemini-3.5-flash` is used, and OpenAI `gpt-4o-mini` only if Google isn't available at all
-  (`FALLBACK_LLMS`).
+  Bolna refuses it, `gemini-3.5-flash` is used (`FALLBACK_LLMS`). No OpenAI model is used.
 - **Opening line:** if left empty, a greeting in the call language introduces the agent by name
   (`DEFAULT_GREETINGS`); the setup page shows it and warns when a typed line is in English letters for a
   non-English call. "Can you hear me?" check-ins are in the campaign language.

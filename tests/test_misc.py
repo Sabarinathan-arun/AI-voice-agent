@@ -1,3 +1,4 @@
+import pytest
 import dataclasses
 import io
 import json
@@ -216,26 +217,23 @@ def test_agent_retried_with_region_language_codes_if_bolna_asks(settings):
     assert sent == [1]
 
 
-def test_falls_back_to_a_smaller_ai_model_if_bolna_lacks_it(settings):
-    from app.bolna import BolnaClient, load_voices
+def test_no_openai_fallback_when_google_is_not_enabled(settings):
+    from app.bolna import BolnaClient, BolnaError, load_voices
     models = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path != "/v2/agent":  # extraction setup after the agent is created
-            return httpx.Response(201, json={"id": "x"})
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append((llm["provider"], llm["model"]))
-        if llm["provider"] == "google":
-            return httpx.Response(400, json={"message": "Provider google is not enabled for your account"})
-        return httpx.Response(200, json={"agent_id": "agent-11"})
+        return httpx.Response(400, json={"message": "Provider google is not enabled for your account"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
     campaign = {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
-    assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-11"
-    # Google isn't enabled: its backup model (gemini-3.5-flash) is skipped and GPT-4o-mini is used.
-    assert models == [("google", "gemini-3.5-flash-lite")] * 4 + [("openai", "gpt-4o-mini")]
+    with pytest.raises(BolnaError, match="not enabled"):  # reported, so the campaign shows why it can't start
+        client.create_agent(campaign, None, load_voices(settings.voices_path)[0])
+    assert {provider for provider, _ in models} == {"google"}  # never an OpenAI model
+    assert ("google", "gemini-3.5-flash") not in models  # Google itself is off: its backup is skipped too
 
 
 def test_template_ai_model(settings):
@@ -576,4 +574,4 @@ def test_flash_lite_falls_back_to_gemini_flash(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-3"
-    assert models[-1] == "gemini-3.5-flash" and "gpt-4o-mini" not in models
+    assert models[-1] == "gemini-3.5-flash" and all(m.startswith("gemini") for m in models)

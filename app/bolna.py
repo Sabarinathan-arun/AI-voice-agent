@@ -52,10 +52,8 @@ STILL_THERE = {
     "te": "హలో, వినిపిస్తుందా?", "kn": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?",
 }
 # Used if the Bolna account doesn't offer the template's AI model (Gemini).
-FALLBACK_LLM = {"provider": "openai", "family": "openai", "model": "gpt-4o-mini"}
-# If Bolna refuses the template's model (gemini-3.5-flash-lite), these are tried in order: Gemini 3.5 Flash, then
-# GPT-4o-mini as a last resort (e.g. if Google isn't enabled on the Bolna account at all).
-FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash"}, FALLBACK_LLM)
+# If Bolna refuses the template's model (gemini-3.5-flash-lite), Gemini 3.5 Flash is used instead.
+FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash"},)
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
@@ -378,6 +376,7 @@ class BolnaClient:
                     refused_providers.add(provider)
                 continue  # the AI model isn't available on this Bolna account
             raise error
+        raise error  # every model was refused or skipped (e.g. Google isn't enabled on the Bolna account)
 
     def delete_agent(self, agent_id: str) -> None:
         self._request("DELETE", f"/v2/agent/{agent_id}")
