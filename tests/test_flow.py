@@ -528,3 +528,17 @@ def test_claude_fills_the_result_columns_once_per_answered_call(settings, bolna,
 
 def test_without_claude_the_columns_fall_back_to_bolna(client, bolna, payments):
     assert client.worker.extractor is None  # no ANTHROPIC_API_KEY in tests
+
+
+def test_optional_sales_details_are_saved_and_prefilled(client):
+    signup(client)
+    cid = client.post("/api/campaigns").json()["campaign_id"]
+    extra = {"target_customers": "Home owners", "customer_problems": "High bills", "faqs": "Q: EMI? A: Yes."}
+    assert client.put(f"/api/campaigns/{cid}/setup", json={**SETUP, **extra}).status_code == 200
+    campaign = client.get(f"/api/campaigns/{cid}").json()["campaign"]
+    assert {k: campaign[k] for k in extra} == extra
+    nxt = client.post("/api/campaigns").json()["campaign_id"]          # next campaign starts from these
+    assert {k: client.get(f"/api/campaigns/{nxt}").json()["campaign"][k] for k in extra} == extra
+    assert client.put(f"/api/campaigns/{cid}/setup", json=SETUP).status_code == 200  # still optional
+    page = client.get("/campaign").text
+    assert all(f'id="{k}"' in page for k in extra)

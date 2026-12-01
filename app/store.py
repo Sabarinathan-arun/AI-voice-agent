@@ -22,6 +22,7 @@ UNFINISHED_LEAD_STATUSES = ("pending", *IN_FLIGHT)
 NEW_CAMPAIGN = {
     "business_name": None, "business_description": None, "product_details": None, "sales_instructions": None,
     "welcome_message": None, "language": None, "voice": None,
+    "target_customers": None, "customer_problems": None, "faqs": None,
     "detail_fields": [],      # extra Excel columns: [{"key": "city", "label": "City"}, ...]
     "bolna_agent_id": None,
     "low_balance": False,     # calling paused until the wallet is topped up

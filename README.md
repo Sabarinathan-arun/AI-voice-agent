@@ -88,14 +88,17 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
 
 - Speech recognition: Deepgram for English (template), Sarvam `saaras:v3` for Indian languages, each with
   its default speech detection.
-- **Native speech, one guide per language** (`app/languages.py`): Indian English, everyday Hinglish ("आप"/"जी"),
-  Chennai pechu Tamil ("-ங்க"), Hyderabad Telugu ("అండి"/"గారు") and Bengaluru Kannada ("ಅವ್ರೇ"). Each has its own
-  local voice, when to use English instead of a formal native word, respect forms (no "sir/madam" in Indian
-  languages: the Tamil voice says "saar"), reactions, reassurance, bridges for interruptions, and three examples
-  (greeting, objection, closing; style only). Only the campaign language's guide is sent. The shared part of the
-  prompt, written once, covers sounding human (rhythm, emotions per moment, light natural imperfections, pauses
-  via commas and "..."), listening and interruptions, and the call flow; a prompt is about 5-6 KB. Hindi verbs
-  follow the agent's gender (बोल रहा/रही हूँ). The agent's replies are written by Google
+- **Native speech, one guide per language** (`app/languages.py`): Indian English, everyday Hinglish ("आप"/"जी",
+  verbs that follow the agent's gender), Chennai pechu Tamil ("-ங்க"), Hyderabad Telugu ("అండి"/"గారు") and
+  Bengaluru Kannada ("ಅವ್ರೇ"). Each has its own local voice, when to use English instead of a formal native word,
+  respect forms, reactions, reassurance, bridges for interruptions, amounts and times said the local way, and
+  three examples (first reply after the opening line, objection, closing; style only). Only the campaign
+  language's guide is sent. The shared part, written once, covers sounding human (rhythm, moods incl. surprise,
+  light natural imperfections, pauses via commas and "..."), listening and interruptions, the call flow, and
+  **selling**: benefits over features, one objection at a time, one gentle try before accepting a no,
+  steering back after off-topic questions, "who gave you my number?" and WhatsApp requests. Optional setup
+  fields (who it's for, what it solves, common questions) are added only when filled in. A prompt is about
+  6-8 KB; temperature 0.45 so the AI sticks to the rules. The agent's replies are written by Google
   `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
   Bolna refuses it, `gemini-3.5-flash` is used (`FALLBACK_LLMS`). No OpenAI model is used.
 - **Opening line:** if left empty, a greeting in the call language introduces the agent by name

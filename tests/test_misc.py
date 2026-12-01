@@ -409,9 +409,9 @@ def test_call_extractor_request_and_failures(monkeypatch):
 MARKERS = {"English": "everyday Indian English", "Hindi": "natural Hinglish", "Tamil": "Chennai-style",
            "Telugu": "Hyderabad-style", "Kannada": "Bengaluru-style"}
 NATIVE = {"Hindi": ("हाँ जी", "बोल रहा हूँ", "{{customer_name}} जी"),
-          "Tamil": ("சொல்லுங்க", "பேசுறேன்", "இருக்கு"),
-          "Telugu": ("అండి", "{{customer_name}} గారు", "మాట్లాడుతున్నాను"),
-          "Kannada": ("ಅವ್ರೇ", "ಮಾತಾಡ್ತಿದೀನಿ", "ಆಗುತ್ತೆ"),
+          "Tamil": ("சொல்லுங்க", "பண்ணலாமா", "இருக்கு"),
+          "Telugu": ("అండి", "{{customer_name}} గారు", "చేస్తారా"),
+          "Kannada": ("ಅವ್ರೇ", "ಮಾಡ್ತೀರಾ", "ಆಗುತ್ತೆ"),
           "English": ("Indian way", "just two", "Thanks a lot")}
 
 
@@ -430,7 +430,8 @@ def test_each_language_gets_only_its_own_native_guide():
             for phrase in NATIVE[language]:
                 assert phrase in prompt, (language, phrase)
             # Greeting, offer with an objection, and closing examples, with this campaign's names filled in.
-            assert "- Greeting:" in prompt and "Objection:" in prompt and "- Closing:" in prompt
+            assert "- First reply after your opening line:" in prompt and "Objection:" in prompt and "- Closing:" in prompt
+            assert "- Greeting:" not in prompt  # the opening line is already said; no example that greets again
             assert "<NAME>" not in prompt and "<BUSINESS>" not in prompt and "Arjun" in prompt
             assert "Sri Solar" in prompt and "3kW rooftop" in prompt and "Book a visit" in prompt
             assert "examples show style only" in prompt  # example lines carry no facts
@@ -495,7 +496,7 @@ def test_every_language_gets_the_listening_and_interruption_rules():
                      "How the call flows", "don't keep talking",
                      # human-like: emotions, rhythm, natural imperfections without breath sounds or mistakes
                      "warm when greeting", "calm and understanding with", "a little excited about benefits",
-                     "reassuring about worries", "Mix short and longer sentences", "rephrasing", "never stuttering",
+                     "reassuring about worries", "Mix short and longer sentences", "rephrasing", "no stuttering",
                      "*breathes*", "make the voice pause"):
             assert rule in prompt, (language, rule)
         # Listening rules come before the business details, where the AI weighs them most.
@@ -511,7 +512,7 @@ def test_indian_languages_use_their_own_respect_words_and_bridges():
         assert bridges[language] in guide and "Coming back:" in guide, language
         if language != "English":
             # "sir"/"madam" only appear in the rule telling the agent not to say them (Tamil voice says "saar").
-            assert 'No "sir/madam"' in guide, language
+            assert '"sir/madam"' in guide and "Amounts and times in everyday words" in guide, language
             assert len(re.findall(r"\bsir\b", guide)) == 1, language
 
 
@@ -603,3 +604,32 @@ def test_refused_cartesia_voice_falls_back_to_sarvam(settings):
     assert client.create_agent(campaign, None, kavya) == "agent-c"
     assert sent[0] == ("cartesia", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")
     assert sent[-1] == ("sarvam", "ritu")  # Kavya's backup voice; the campaign still starts
+
+
+
+def test_selling_rules_and_optional_details_are_in_every_language(settings):
+    from app.bolna import LANGUAGES, build_system_prompt
+    base = {"business_name": "Sri Solar", "product_details": "3kW rooftop", "sales_instructions": "Book a visit"}
+    for language in LANGUAGES:
+        prompt = build_system_prompt({**base, "language": language}, "Kavya", True, female=True)
+        for rule in ("## Selling like a good salesperson", "not a list of features", "never pushy or desperate",
+                     "acknowledge it", "one gentle try at most", "bring the talk back to their need",
+                     "Who gave you my number?", "WhatsApp", "a little surprised", "One follow-up question"):
+            assert rule in prompt, (language, rule)
+        assert "## Who it's for" not in prompt  # optional sections only when filled in
+    filled = build_system_prompt({**base, "language": "Tamil", "target_customers": "Home owners in Chennai",
+                                  "customer_problems": "High power bills", "faqs": "Q: EMI? A: Yes, 12 months."})
+    assert "## Who it's for\nHome owners in Chennai" in filled
+    assert "## What it solves for them\nHigh power bills" in filled and "Q: EMI? A: Yes, 12 months." in filled
+    assert filled.index("## Who it's for") < filled.index("## Rules")
+    template = json.load(open(settings.bolna_agent_template))
+    assert template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]["temperature"] == 0.45
+
+
+def test_hindi_gender_rule_covers_all_own_verbs():
+    from app.bolna import build_system_prompt
+    base = {"business_name": "A", "product_details": "p", "sales_instructions": "s", "language": "Hindi"}
+    female = build_system_prompt(base, "Kavya", female=True)
+    male = build_system_prompt(base, "Arjun")
+    assert "You are female: every verb about yourself" in female and "call करूँगी" in female
+    assert "You are male: every verb about yourself" in male and "call करूँगा" in male and "करूँगी" not in male
