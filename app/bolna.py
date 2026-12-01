@@ -53,6 +53,9 @@ STILL_THERE = {
 }
 # Used if the Bolna account doesn't offer the template's AI model (Gemini).
 FALLBACK_LLM = {"provider": "openai", "family": "openai", "model": "gpt-4o-mini"}
+# If Bolna refuses the template's model (gemini-3.5-flash-lite), these are tried in order: Gemini 3.5 Flash, then
+# GPT-4o-mini as a last resort (e.g. if Google isn't enabled on the Bolna account at all).
+FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash"}, FALLBACK_LLM)
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
@@ -337,12 +340,16 @@ class BolnaClient:
 
     def _create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None) -> dict:
         """Most capable first: language auto-detection with "ta" codes; if Bolna refuses (400), "ta-IN" codes, then
-        a fixed-language agent; and if Bolna refuses the template's AI model, all of that again with FALLBACK_LLM.
+        a fixed-language agent; and if Bolna refuses the AI model, all of that again with the next of FALLBACK_LLMS.
         Other errors (auth, network, 5xx) are reported straight away."""
         attempts = [(True, False), (True, True), (False, False), (False, True)]
         if not self.settings.language_switching:  # LANGUAGE_SWITCHING=false
             attempts = [a for a in attempts if not a[0]]
-        for llm_model in (None, FALLBACK_LLM):
+        llms = (None, *FALLBACK_LLMS)
+        refused_providers = set()
+        for index, llm_model in enumerate(llms):
+            if llm_model and llm_model["provider"] in refused_providers:
+                continue  # e.g. "Provider google is not enabled": skip its other models
             for auto_language, region in attempts:
                 payload = build_agent_payload(self.settings.bolna_agent_template, campaign, webhook_url, voice,
                                               region_codes=region, auto_language=auto_language)
@@ -364,8 +371,11 @@ class BolnaClient:
                     log.warning("Bolna refused agent (model=%s, auto_language=%s, region_codes=%s): %s",
                                 model, auto_language, region, exc)
             message = str(error).lower()
-            if llm_model is None and any(word in message for word in (model.lower(), llm_config.get("provider", ""),
-                                                                      "model", "llm", "provider")):
+            provider = llm_config.get("provider", "")
+            if index < len(llms) - 1 and any(word in message for word in (model.lower(), provider,
+                                                                          "model", "llm", "provider")):
+                if "provider" in message and provider and provider in message:
+                    refused_providers.add(provider)
                 continue  # the AI model isn't available on this Bolna account
             raise error
 

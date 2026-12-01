@@ -234,13 +234,14 @@ def test_falls_back_to_a_smaller_ai_model_if_bolna_lacks_it(settings):
     campaign = {"id": "abcdefgh123", "business_name": "Acme", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-11"
-    assert models == [("google", "gemini-3.5-flash")] * 4 + [("openai", "gpt-4o-mini")]
+    # Google isn't enabled: its backup model (gemini-3.5-flash) is skipped and GPT-4o-mini is used.
+    assert models == [("google", "gemini-3.5-flash-lite")] * 4 + [("openai", "gpt-4o-mini")]
 
 
 def test_template_ai_model(settings):
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
-    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash")
+    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash-lite")
 
 
 def test_opening_line_and_check_in_are_in_the_call_language(settings):
@@ -554,3 +555,25 @@ def test_agent_knows_its_opening_line_was_already_said(settings):
         assert f'already been said for you: "{welcome}"' in prompt, language
         assert "don't greet, introduce yourself or ask for a good time again" in prompt
         assert "(don't ask twice)" in prompt and "Say every example phrase below in the call language" in prompt
+
+
+
+def test_flash_lite_falls_back_to_gemini_flash(settings):
+    from app.bolna import BolnaClient, load_voices
+    models = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/v2/agent":
+            return httpx.Response(201, json={"id": "x"})
+        llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
+        models.append(llm["model"])
+        if llm["model"] == "gemini-3.5-flash-lite":
+            return httpx.Response(400, json={"message": "Model gemini-3.5-flash-lite is not supported"})
+        return httpx.Response(200, json={"agent_id": "agent-3"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Hindi"}
+    assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-3"
+    assert models[-1] == "gemini-3.5-flash" and "gpt-4o-mini" not in models
