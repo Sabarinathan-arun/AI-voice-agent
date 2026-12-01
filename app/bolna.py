@@ -293,7 +293,19 @@ class BolnaClient:
         return resp.json() if resp.content else {}
 
     def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None) -> str:
-        data = self._create_agent(campaign, webhook_url, voice)
+        try:
+            data = self._create_agent(campaign, webhook_url, voice)
+        except BolnaError as exc:
+            # A refused voice (e.g. a Cartesia voice Bolna doesn't offer) falls back to the agent's backup voice
+            # (voices.json "fallback"), so the campaign still starts.
+            backup = (voice or {}).get("fallback")
+            if not backup or " 400: " not in str(exc):
+                raise
+            log.warning("Bolna refused voice %s (%s); using backup voice %s: %s",
+                        voice["provider_config"].get("voice"), voice["provider"],
+                        backup["provider_config"].get("voice"), exc)
+            voice = {**voice, "provider": backup["provider"], "provider_config": backup["provider_config"]}
+            data = self._create_agent(campaign, webhook_url, voice)
         agent_id = data.get("agent_id") or data.get("id")
         if not agent_id:
             raise BolnaError(f"Bolna did not return an agent_id: {data}")

@@ -147,12 +147,14 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
         return t["synthesizer"], t["transcriber"], payload["agent_prompts"]["task_1"]["system_prompt"]
 
     # One male and one female Sarvam voice, each speaking every call language; the customer's choice decides.
-    for voice_id, speaker in (("arjun", "shubh"), ("kavya", "ritu")):
+    # Cartesia Sonic 3 voices (Rohan for Arjun, Kavitha for Kavya), each speaking every call language.
+    cartesia = {"arjun": ("Rohan", "4877b818-c7fe-4c89-b1cf-eadf8e23da72"),
+                "kavya": ("Kavitha", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")}
+    for voice_id, (name, cartesia_id) in cartesia.items():
         for language, code in LANGUAGES.items():
             synth, transcriber, prompt = tools(language, voice_id)
-            assert synth["provider"] == "sarvam" and synth["provider_config"] == {
-                "voice": speaker.title(), "voice_id": speaker, "model": "bulbul:v3", "speed": 1,
-                "language": code}
+            assert synth["provider"] == "cartesia" and synth["provider_config"] == {
+                "voice": name, "voice_id": cartesia_id, "model": "sonic-3", "language": code}
             # Language switching: one Sarvam transcriber that detects the customer's language; the voice starts in
             # the campaign language (Bolna moves it to the detected one after each reply). No per-language pools.
             assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == (
@@ -575,3 +577,29 @@ def test_flash_lite_falls_back_to_gemini_flash(settings):
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-3"
     assert models[-1] == "gemini-3.5-flash" and all(m.startswith("gemini") for m in models)
+
+
+
+def test_refused_cartesia_voice_falls_back_to_sarvam(settings):
+    from app.bolna import BolnaClient, load_voices
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={})
+        if request.url.path != "/v2/agent":
+            return httpx.Response(201, json={"id": "x"})
+        synth = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["synthesizer"]
+        sent.append((synth["provider"], synth["provider_config"]["voice_id"]))
+        if synth["provider"] == "cartesia":
+            return httpx.Response(400, json={"message": "Invalid voice_id for provider cartesia"})
+        return httpx.Response(200, json={"agent_id": "agent-c"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Tamil"}
+    kavya = load_voices(settings.voices_path)[1]
+    assert client.create_agent(campaign, None, kavya) == "agent-c"
+    assert sent[0] == ("cartesia", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")
+    assert sent[-1] == ("sarvam", "ritu")  # Kavya's backup voice; the campaign still starts

@@ -76,13 +76,15 @@ Restore: `gpg -d intuvora-DATE.sql.gz.gpg | gunzip | psql "$DATABASE_URL"`.
 ### AI agents
 
 Customers choose between two agents in `app/voices.json`; the campaign's calls use the chosen one. Same settings
-and sales script, different voice. Both are Sarvam `bulbul:v3` voices, which speak all five call languages
-(English, Hindi, Tamil, Telugu, Kannada) natively:
+and sales script, different voice. Both use **Cartesia Sonic 3** voices, which speak all five call languages:
 
-| Agent | Voice |
-|---|---|
-| **Arjun** (male) | Sarvam Shubh (`shubh`) |
-| **Kavya** (female) | Sarvam Ritu (`ritu`), expressive and lively |
+| Agent | Voice | Backup voice |
+|---|---|---|
+| **Arjun** (male) | Cartesia Rohan (`4877b818-c7fe-4c89-b1cf-eadf8e23da72`) | Sarvam Shubh (`bulbul:v3`) |
+| **Kavya** (female) | Cartesia Kavitha (`01d7796d-ac10-4ea3-8df0-3cc04f2d25ff`) | Sarvam Ritu (`bulbul:v3`) |
+
+If Bolna refuses the Cartesia voice, the agent is created with its backup voice (`fallback` in `voices.json`) so
+the campaign still starts; the server log says so, and `voice: asked for ..., Bolna saved ...` shows the voice used.
 
 - Speech recognition: Deepgram for English (template), Sarvam `saaras:v3` for Indian languages, each with
   its default speech detection.
