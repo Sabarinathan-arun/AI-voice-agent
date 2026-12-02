@@ -27,7 +27,7 @@ from .export import build_results_workbook
 from .extract import make_extractor
 from .db import Database
 from .supabase_auth import AuthError, make_auth
-from .leads import LeadFileError, parse_leads
+from .leads import LeadFileError, normalize_phone, parse_leads
 from .payments import PaymentError, make_payment_provider
 from .store import Store, iso, utcnow
 from .worker import CampaignWorker
@@ -37,7 +37,7 @@ STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 SESSION_COOKIE = "intuvora_session"
 PROFILE_FIELDS = ("business_name", "business_description", "product_details", "sales_instructions",
-                  "welcome_message", "language", "voice")
+                  "welcome_message", "language", "voice", "caller_number")
 
 
 class SessionIn(BaseModel):
@@ -56,6 +56,8 @@ class SetupIn(BaseModel):
     welcome_message: str = Field(default="", max_length=500)
     language: str = Field(default="English", max_length=50)
     voice: str = Field(default="", max_length=100)
+    # The customer's own calling number (must be added to the Bolna account); empty = the default number.
+    caller_number: str = Field(default="", max_length=30)
 
     @field_validator("language")
     @classmethod
@@ -320,6 +322,14 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
         campaign = get_campaign_or_404(campaign_id, user)
         require_status(campaign, "setup")
         data = body.model_dump()
+        if data["caller_number"].strip():
+            number = normalize_phone(data["caller_number"], settings.default_country_code)
+            if not number:
+                raise HTTPException(422, "Enter a valid calling number, e.g. +91 98765 43210, or leave it empty.")
+            data["caller_number"] = number
+        else:
+            data["caller_number"] = ""
+        data["caller_number_rejected"] = False  # checked again on this campaign's first call
         if data["voice"] not in voices_by_id:
             data["voice"] = default_voice["id"]
         store.update_campaign(campaign_id, **data)

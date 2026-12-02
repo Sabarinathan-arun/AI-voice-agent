@@ -91,6 +91,12 @@
             <b id="welcome-lang"></b>, so the call would start in English. Clear it to use the greeting shown, or write it in that language.</p>
         </div>
         <div class="full">
+          <label for="caller_number">Calling number <span class="opt">(optional)</span></label>
+          <input type="tel" id="caller_number" maxlength="30" placeholder="e.g. +91 98765 43210">
+          <p class="hint">Customers see this number when the agent calls. It must already be set up for calling on
+            Intuvora (ask us to add your number). Leave empty to call from Intuvora's number.</p>
+        </div>
+        <div class="full">
           <label>Choose your AI agent</label>
           <div class="voices" id="voices" role="radiogroup" aria-label="AI agent"></div>
           <p class="hint">Both agents use the same sales script and speak your chosen language.</p>
@@ -130,6 +136,8 @@
       <span>Unanswered calls: <b>free</b></span>
       <span>Wallet: <b id="wallet">₹0.00</b></span>
     </div>
+    <div class="alert warn" id="callerwarn" hidden>Your calling number isn't set up for calling yet, so calls are
+      going out from Intuvora's number. Ask us to add your number, then use it in your next campaign.</div>
     <div class="alert warn" id="lowbalance" hidden>Calling is paused because your wallet is below <span id="lowlimit">₹20</span>. <a href="/dashboard#wallet">Top up</a> and calls continue automatically.</div>
     <div class="row">
       <button id="start">Start calling</button>
@@ -164,7 +172,7 @@
 const params = new URLSearchParams(location.search);
 const id = params.get('id');
 const api = (path, opts) => call(`/api/campaigns/${encodeURIComponent(id)}${path}`, opts);
-const FIELDS = ['business_name', 'business_description', 'product_details', 'sales_instructions', 'welcome_message', 'language'];
+const FIELDS = ['business_name', 'business_description', 'product_details', 'sales_instructions', 'welcome_message', 'language', 'caller_number'];
 let timer = null, formFilled = false;
 
 function renderVoices(voices) {
@@ -224,6 +232,7 @@ function render({campaign: c, stats, leads, balance_paise}) {
   showBalance(balance_paise);
   $('wallet').textContent = rupees(balance_paise);
   $('lowbalance').hidden = !(c.status === 'running' && c.low_balance);
+  $('callerwarn').hidden = !(c.caller_number && c.caller_number_rejected);
 
   if (!formFilled) {
     $('prefilled').hidden = !(c.prefilled && c.status === 'setup');

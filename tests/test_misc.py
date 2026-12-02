@@ -603,3 +603,18 @@ def test_refused_cartesia_voice_falls_back_to_sarvam(settings):
     assert client.create_agent(campaign, None, kavya) == "agent-c"
     assert sent[0] == ("cartesia", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")
     assert sent[-1] == ("sarvam", "ritu")  # Kavya's backup voice; the campaign still starts
+
+
+def test_start_call_sends_the_calling_number(settings):
+    from app.bolna import BolnaClient
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"execution_id": "e1"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k", bolna_from_number="+918000000000"))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    client.start_call("a1", "+919876543210", {}, from_number="+919876500000")
+    client.start_call("a1", "+919876543210", {})
+    assert [b["from_phone_number"] for b in bodies] == ["+919876500000", "+918000000000"]
