@@ -528,3 +528,72 @@ def test_claude_fills_the_result_columns_once_per_answered_call(settings, bolna,
 
 def test_without_claude_the_columns_fall_back_to_bolna(client, bolna, payments):
     assert client.worker.extractor is None  # no ANTHROPIC_API_KEY in tests
+
+
+class FakeNamer:
+    """Stands in for Claude's name conversion: Tamil script for the names it knows."""
+
+    def __init__(self, fail=False):
+        self.fail, self.asked = fail, []
+
+    def spoken_names(self, names, language):
+        self.asked.append((language, list(names)))
+        if self.fail:
+            raise RuntimeError("Claude unavailable")
+        known = {"Asha": "ஆஷா", "Ravi": "ரவி", "Acme Solar": "ஆக்மி சோலார்"}
+        return {n: known[n] for n in names if n in known}
+
+
+def _start_with_namer(settings, bolna, payments, namer, language="Tamil"):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from tests.conftest import FakeAuth
+    app = create_app(settings, bolna=bolna, payments=payments, auth=FakeAuth(), run_worker=False, extractor=namer)
+    with TestClient(app) as c:
+        signup(c)
+        top_up(c, payments)
+        cid = c.post("/api/campaigns").json()["campaign_id"]
+        c.put(f"/api/campaigns/{cid}/setup", json={**SETUP, "language": language, "welcome_message": ""})
+        c.post(f"/api/campaigns/{cid}/leads", files={"file": ("l.csv", CSV, "text/csv")})
+        assert c.post(f"/api/campaigns/{cid}/start").status_code == 200
+        app.state.worker.tick()
+        export = c.get(f"/api/campaigns/{cid}").json()["leads"]
+    return export
+
+
+def test_names_are_written_for_the_voice_in_the_call_language(settings, bolna, payments):
+    namer = FakeNamer()
+    leads = _start_with_namer(settings, bolna, payments, namer)
+    language, names = namer.asked[0]
+    assert language == "Tamil" and names[0] == "Acme Solar" and "Asha" in names   # one batch, once per campaign
+    sent = {user_data["customer_name"] for _, _, user_data in bolna.calls}
+    assert {"ஆஷா", "ரவி"} <= sent                                    # the voice gets the Tamil spelling
+    assert bolna.agents[0]["spoken_names"]["Acme Solar"] == "ஆக்மி சோலார்"  # given to the agent builder
+    assert {l["name"] for l in leads} >= {"Asha", "Ravi"}              # results and exports keep the original
+
+
+def test_name_help_never_blocks_a_campaign(settings, bolna, payments):
+    namer = FakeNamer(fail=True)
+    _start_with_namer(settings, bolna, payments, namer)
+    assert {user_data["customer_name"] for _, _, user_data in bolna.calls} >= {"Asha", "Ravi"}
+
+
+def test_english_calls_skip_conversion_but_fix_capitals(settings, bolna, payments):
+    from app.bolna import readable
+    namer = FakeNamer()
+    _start_with_namer(settings, bolna, payments, namer, language="English")
+    assert namer.asked == []
+    assert readable("INTUVORA") == "Intuvora" and readable("LG") == "LG" and readable("Sabari") == "Sabari"
+
+
+
+def test_greeting_and_prompt_use_the_spoken_business_name():
+    from app.bolna import build_system_prompt, build_welcome_message, call_user_data
+    campaign = {"business_name": "INTUVORA", "product_details": "p", "sales_instructions": "s", "language": "Tamil",
+                "spoken_names": {"INTUVORA": "இன்டுவோரா", "Sabari": "சபரி"}}
+    assert "இன்டுவோரா" in build_welcome_message(campaign) and "INTUVORA" not in build_welcome_message(campaign)
+    prompt = build_system_prompt(campaign, "Kavya", True)
+    assert 'say INTUVORA as "இன்டுவோரா"' in prompt and "never" in prompt and "letter by letter" in prompt
+    assert "linking words" in prompt
+    assert call_user_data(campaign, {"name": "Sabari"})["customer_name"] == "சபரி"
+    assert call_user_data({**campaign, "spoken_names": {}}, {"name": "SABARI"})["customer_name"] == "Sabari"

@@ -98,6 +98,12 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
   follow the agent's gender (बोल रहा/रही हूँ). The agent's replies are written by Google
   `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
   Bolna refuses it, `gemini-3.5-flash` is used (`FALLBACK_LLMS`). No OpenAI model is used.
+- **Pronunciation of names:** when a campaign starts, Claude (`ANTHROPIC_API_KEY`) rewrites the lead names and the
+  business name once in the call language's script as they're said (Sabari -> சபரி), so the voice doesn't read
+  English-letter names with that language's sounds ("saabaarii") or spell brand names out. Stored on the campaign
+  (`spoken_names`) and used for `{{customer_name}}` and the opening line; results and exports keep the original
+  names. English calls only fix capitals (INTUVORA -> Intuvora). If Claude is unavailable the campaign starts
+  with the original names.
 - **Opening line:** if left empty, a greeting in the call language introduces the agent by name
   (`DEFAULT_GREETINGS`); the setup page shows it and warns when a typed line is in English letters for a
   non-English call. "Can you hear me?" check-ins are in the campaign language.

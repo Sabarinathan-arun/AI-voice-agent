@@ -348,6 +348,22 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
                 "rejected_count": len(result.errors),
                 "detail_columns": [f["label"] for f in result.detail_fields]}
 
+    def spoken_names(campaign: dict) -> dict:
+        """Lead and business names written for the voice in the call language (Sabari -> சபரி in Tamil), by
+        Claude, once per campaign. English calls, or no ANTHROPIC_API_KEY: none (names are only re-capitalised)."""
+        language = campaign.get("language") or "English"
+        if language == "English" or extractor is None:
+            return {}
+        names = [campaign["business_name"]] + [lead["name"] for lead in store.get_leads(campaign["id"])
+                                                if lead["name"] != "there"]  # "there": a lead with no name
+        try:
+            converted = extractor.spoken_names(names, language)
+        except Exception:  # never stop a campaign over pronunciation help
+            log.exception("could not prepare names for speech")
+            return {}
+        log.info("names prepared for %s speech: %d of %d", language, len(converted), len(set(names)))
+        return converted
+
     @app.post("/api/campaigns/{campaign_id}/start")
     def start_campaign(campaign_id: str, user: dict = Depends(current_user)):
         campaign = get_campaign_or_404(campaign_id, user)
@@ -368,6 +384,8 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
         voice = voices_by_id.get(campaign.get("voice") or "", default_voice)
         if not store.transition_campaign(campaign_id, "setup", "starting"):  # double click / second tab
             raise HTTPException(409, "This campaign is already starting.")
+        campaign["spoken_names"] = spoken_names(campaign)
+        store.update_campaign(campaign_id, spoken_names=campaign["spoken_names"])
         try:
             agent_id = bolna.create_agent(campaign, webhook_url, voice)
         except (BolnaError, OSError, ValueError) as exc:

@@ -143,6 +143,12 @@ a real local person on the phone. Start in {language}.
   mid-sentence ("we can... actually, our team can come over"). Never as a way to say anything wrong or unclear,
   never stuttering, never written sounds like *breathes* or *laughs*.
 - Commas and "..." make the voice pause where a person would breathe; use them instead of long sentences.
+- Join your sentences the way people talk, with small linking words ("so", "actually", "and", "but", or your
+  language's everyday ones), so a reply flows instead of sounding like separate statements.
+- Names: say {business} as "{spoken(campaign, business)}" and the customer's name as in your opening line. Write
+  people's and place names in the call language's script as they sound, and brand names as one normal word, never
+  spelled out letter by letter or in capitals. If a native word is hard to say or sounds odd, use the common
+  English word instead.
 - Say numbers, prices and times the way people say them aloud. No lists, symbols or emojis.
 
 ## Listen first, keep it short, let them talk
@@ -211,7 +217,7 @@ def build_welcome_message(campaign: dict, voice: dict | None = None) -> str:
     text = (campaign.get("welcome_message") or "").strip() or default_greeting(
         campaign.get("language") or "English", voice)
     text = SINGLE_BRACE_VAR.sub(r"{{\1}}", text)  # customers type {name}; Bolna needs {{name}}
-    return text.replace("{{business_name}}", campaign["business_name"])
+    return text.replace("{{business_name}}", spoken(campaign, campaign["business_name"]))
 
 
 def transcriber_for(base: dict, language: str, region: bool = False) -> dict:
@@ -259,12 +265,24 @@ def build_agent_payload(template_path: str, campaign: dict, webhook_url: str | N
     return payload
 
 
+def readable(name: str) -> str:
+    """A name in normal capitalisation, so the voice says it as a word: a word in capitals longer than four
+    letters ("INTUVORA") would be spelled out letter by letter; short ones ("LG", "HDFC") are real acronyms."""
+    return " ".join(w.capitalize() if w.isupper() and len(w) > 4 else w for w in (name or "").split())
+
+
+def spoken(campaign: dict, name: str) -> str:
+    """How `name` is written for the voice in this campaign's language (campaign "spoken_names", filled when the
+    campaign starts), else in normal capitalisation."""
+    return (campaign.get("spoken_names") or {}).get((name or "").strip()) or readable(name)
+
+
 def call_user_data(campaign: dict, lead: dict) -> dict:
     """Per-lead values for the {{variables}} in the agent's prompt and welcome message."""
     details = lead.get("details") or {}
     fields = campaign.get("detail_fields") or []
     data = {
-        "customer_name": lead["name"],
+        "customer_name": spoken(campaign, lead["name"]),  # written so the voice says it properly
         # every extra Excel column as one readable line, e.g. "City: Chennai; Last Purchase: Inverter"
         "customer_details": "; ".join(f"{f['label']}: {details[f['key']]}" for f in fields
                                       if details.get(f["key"])) or "none",

@@ -73,5 +73,64 @@ class CallExtractor:
         return {key: (data.get(key) or "").strip() or None for key in ("callback_time", "key_points")}
 
 
+    def spoken_names(self, names: list[str], language: str) -> dict[str, str]:
+        """{name: how it is written to be said in `language`} for people's, place and brand names, so the voice
+        pronounces them properly (Sabari -> சபரி in Tamil, not "saabaarii"; Intuvora as a word, not spelled out).
+        Names Claude can't convert are left out; the caller keeps the original for those."""
+        result: dict[str, str] = {}
+        unique = list(dict.fromkeys(n.strip() for n in names if n and n.strip()))
+        for start in range(0, len(unique), NAME_BATCH):
+            batch = unique[start:start + NAME_BATCH]
+            try:
+                response = self._client.messages.create(
+                    model=MODEL,
+                    max_tokens=16000,
+                    system=SPOKEN_NAMES_SYSTEM.format(language=language),
+                    messages=[{"role": "user", "content": json.dumps(batch, ensure_ascii=False)}],
+                    output_config={"effort": "low", "format": {"type": "json_schema", "schema": SPOKEN_SCHEMA}},
+                )
+            except anthropic.APIError as exc:
+                log.warning("Claude could not convert names for speech: %s", exc)
+                break
+            if response.stop_reason in ("refusal", "max_tokens"):
+                log.warning("Claude did not convert names for speech (stop_reason=%s)", response.stop_reason)
+                break
+            text = next((block.text for block in response.content if block.type == "text"), "")
+            try:
+                items = json.loads(text).get("names") or []
+            except ValueError:
+                log.warning("Claude returned name conversions that aren't JSON")
+                break
+            for item in items:
+                original, spoken = (item.get("original") or "").strip(), (item.get("spoken") or "").strip()
+                if original in batch and spoken:
+                    result[original] = spoken
+        return result
+
+
+NAME_BATCH = 200
+SPOKEN_NAMES_SYSTEM = (
+    "You prepare names for a text-to-speech voice speaking {language} on a phone call. For each name in the JSON "
+    "list, write it the way it should be written so a {language} voice pronounces it correctly, keeping its "
+    "pronunciation (never translate its meaning):\n"
+    "- Indian people's names and place names: in {language}'s own script, as a native speaker says them "
+    "(for Tamil: Sabari -> சபரி, Karthik -> கார்த்திக்).\n"
+    "- Brand, company and product names: in {language}'s own script as they are pronounced, as one word "
+    "(Intuvora -> its sound in that script), never letter by letter; keep a real acronym (LG, HDFC) in English "
+    "capitals.\n"
+    "- For English, keep the Latin letters but in normal capitalisation (INTUVORA -> Intuvora).\n"
+    "Return every name exactly once, with the original spelling unchanged in `original`."
+)
+SPOKEN_SCHEMA = {
+    "type": "object",
+    "properties": {"names": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"original": {"type": "string"}, "spoken": {"type": "string"}},
+        "required": ["original", "spoken"], "additionalProperties": False}}},
+    "required": ["names"],
+    "additionalProperties": False,
+}
+
+
 def make_extractor(settings: Settings) -> CallExtractor | None:
     return CallExtractor(settings.anthropic_api_key) if settings.anthropic_api_key else None
