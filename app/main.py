@@ -37,7 +37,7 @@ STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 SESSION_COOKIE = "intuvora_session"
 PROFILE_FIELDS = ("business_name", "business_description", "product_details", "sales_instructions",
-                  "target_customers", "customer_problems", "faqs", "welcome_message", "language", "voice")
+                  "welcome_message", "language", "voice")
 
 
 class SessionIn(BaseModel):
@@ -53,9 +53,6 @@ class SetupIn(BaseModel):
     business_description: str = Field(default="", max_length=2000)
     product_details: str = Field(min_length=1, max_length=5000)
     sales_instructions: str = Field(min_length=1, max_length=5000)
-    target_customers: str = Field(default="", max_length=1000)   # optional: who the offer is for
-    customer_problems: str = Field(default="", max_length=2000)  # optional: what it solves for them
-    faqs: str = Field(default="", max_length=5000)               # optional: common questions and answers
     welcome_message: str = Field(default="", max_length=500)
     language: str = Field(default="English", max_length=50)
     voice: str = Field(default="", max_length=100)
