@@ -303,8 +303,17 @@ def test_answered_calls_are_interested_or_not():
     assert parse_execution({**base, "extracted_data": {"callback_time": "none"}})["callback_time"] is None
     # no extraction from Bolna: judged from the summary, never "completed"
     assert parse_execution({**base, "summary": "Customer is not interested at the moment."})["outcome"] == "not_interested"
-    assert parse_execution({**base, "summary": "Customer agreed to a site visit."})["outcome"] == "interested"
-    assert parse_execution({**base, "summary": "Short chat."})["outcome"] == "not_interested"
+    # Words like "visit" in the summary are no longer taken as interest (the agent mentions them too).
+    assert parse_execution({**base, "summary": "Agent offered a site visit; customer gave no clear answer."}
+                           )["outcome"] == "no_response"
+    assert parse_execution({**base, "summary": "Short chat."})["outcome"] == "no_response"
+    # Answering machines and "not reachable" announcements are voicemail, never interested.
+    assert parse_execution({**base, "answered_by_voice_mail": True})["outcome"] == "voicemail"
+    machine = "assistant: hello\nuser: The number you have dialled is switched off, please try again later"
+    assert parse_execution({"status": "completed", "transcript": machine,
+                            "summary": "Outcome: interested"})["outcome"] == "voicemail"
+    tamil = "assistant: வணக்கம்\nuser: நீங்கள் அழைக்கும் எண் தொடர்பு கொள்ள முடியாது"
+    assert parse_execution({"status": "completed", "transcript": tamil})["outcome"] == "voicemail"
     assert parse_execution({"status": "completed", "transcript": "assistant: hello"})["outcome"] == "no_answer"
 
 
@@ -634,3 +643,27 @@ def test_default_number_when_empty_or_refused(client, bolna, payments):
     assert data["campaign"]["caller_number_rejected"] is True            # the page shows a note
     assert bolna.from_numbers == [None, None]                            # both calls still went out
     assert all(l["status"] != "failed" for l in data["leads"])
+
+
+def test_claude_marks_answering_machines_as_voicemail_not_interested(settings, bolna, payments):
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    from tests.conftest import FakeAuth
+    extractor = FakeExtractor({"outcome": "voicemail", "callback_time": None, "key_points": None})
+    app = create_app(settings, bolna=bolna, payments=payments, auth=FakeAuth(), run_worker=False,
+                     extractor=extractor)
+    with TestClient(app) as client:
+        signup(client)
+        top_up(client, payments)
+        cid = ready_campaign(client, b"name,phone\nAsha,9876543210\n")
+        client.post(f"/api/campaigns/{cid}/start")
+        app.state.worker.tick()
+        # Bolna's own summary wrongly says interested and invents a time; Claude heard a caller tune / machine.
+        bolna.executions["exec-0"] = {"id": "exec-0", "status": "completed", "conversation_duration": 25,
+                                      "transcript": "assistant: Hello\nuser: Please leave your message",
+                                      "summary": "Agent pitched.\nOutcome: interested\nBooked for: tomorrow"}
+        app.state.worker.tick()
+        client.post("/api/webhooks/bolna", json={"id": "exec-0"})  # reported again later
+        app.state.worker.tick()
+        lead = client.get(f"/api/campaigns/{cid}").json()["leads"][0]
+    assert lead["outcome"] == "voicemail" and not lead["callback_time"]

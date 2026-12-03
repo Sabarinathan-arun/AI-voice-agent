@@ -259,7 +259,7 @@ td.empty { text-align: center; color: var(--muted); padding: 28px; }
 .pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--brand-soft); color: var(--brand); white-space: nowrap; text-transform: capitalize; }
 .pill.interested, .pill.completed { background: var(--ok-soft); color: var(--ok); }
 .pill.not_interested, .pill.failed, .pill.wrong_number, .pill.timed_out, .pill.error { background: var(--bad-soft); color: var(--bad); }
-.pill.no_answer, .pill.no-answer, .pill.busy, .pill.callback_requested, .pill.voicemail, .pill.skipped { background: var(--warn-soft); color: var(--warn); }
+.pill.no_answer, .pill.no-answer, .pill.busy, .pill.callback_requested, .pill.voicemail, .pill.no_response, .pill.skipped { background: var(--warn-soft); color: var(--warn); }
 details summary { cursor: pointer; color: var(--brand); font-size: 13px; font-weight: 600; margin-top: 4px; }
 pre { white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); padding: 10px; border-radius: 8px; max-height: 260px; overflow: auto; }
 

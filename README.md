@@ -132,15 +132,17 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
 
 ### Outcomes
 
-Answered calls are always marked **Interested** or **Not interested** (or **Wrong number**), never "completed".
-Bolna's extraction (configured in the agent's `llm_config`) decides; if it returns nothing, the call summary is used.
-A call where the customer agreed a time is marked Interested and the time appears under **Call booked for**.
-Calls nobody spoke on show **No answer**, as do unanswered and busy calls.
+Answered calls are marked **Interested** only on a clear sign of interest; otherwise **Not interested**,
+**No response** (a person answered but gave no clear answer), **Voicemail** (answering machine, voicemail
+greeting, "number not reachable / switched off" announcement, caller tune) or **Wrong number**. Calls nobody spoke
+on, and unanswered or busy calls, show **No answer**. A call where the customer agreed a time is Interested and
+the time appears under **Call booked for** (never for voicemail or wrong numbers).
 
 **How the columns are filled:** with `ANTHROPIC_API_KEY` set (recommended), Claude (`claude-haiku-5-5`, low
-effort) reads each answered call's transcript once and returns `callback_time` and `key_points` as JSON
-(`app/extract.py`); its answers stand. Outcome is not sent to Claude: it comes from Bolna (summary lines or
-Extractions) or a keyword guess from the summary. Without the key, Call booked for and Key points use whatever
+effort) reads each answered call's transcript once and returns `outcome`, `callback_time` and `key_points` as JSON
+(`app/extract.py`); its answers stand over later Bolna updates. Without Claude, Outcome comes from Bolna's
+voicemail flag, common machine announcements, Bolna's labelled summary line or a clear "not interested"; anything
+unclear is No response, never Interested. Without the key, Call booked for and Key points use whatever
 Bolna returns. Calls
 nobody spoke on are "No answer" and are not sent to Claude. Server log: `call read by Claude: ...`.
 

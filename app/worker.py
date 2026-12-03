@@ -26,8 +26,6 @@ POSITIVE = {"interested", "callback_requested", "callback", "call_back", "yes", 
 NEGATIVE = {"not_interested", "no", "cold", "declined", "negative", "do_not_call", "dnd"}
 NEGATIVE_CUES = ("not interested", "no interest", "declined", "refused", "don't call", "do not call",
                  "not looking", "already has", "already have", "said no", "not keen", "busy, no")
-POSITIVE_CUES = ("interested", "agreed", "book", "visit", "demo", "meeting", "call back", "callback",
-                 "send details", "send the details", "wants to know", "asked about", "follow up", "follow-up")
 
 
 def _first(data: dict, *keys):
@@ -149,7 +147,8 @@ def parse_execution(execution: dict) -> dict:
         "extracted_data": json.dumps(extracted) if extracted else None,
     }
     if status in TERMINAL_STATUSES:
-        fields["outcome"] = _outcome(status, extracted, transcript, summary, callback)
+        fields["outcome"] = _outcome(status, extracted, transcript, summary, callback,
+                                     voicemail=bool(execution.get("answered_by_voice_mail")))
         if not summary and transcript:
             fields["summary"] = transcript[:300]
         hangup = _first(telephony, "hangup_reason")
@@ -158,13 +157,27 @@ def parse_execution(execution: dict) -> dict:
     return fields
 
 
+# What answering machines, "not reachable" announcements and voicemail greetings say (transcribed as the customer).
+MACHINE_CUES = re.compile(
+    r"leave (a|your) message|after the (tone|beep)|voice ?mail|not available|is switched off|not reachable|"
+    r"number you (have )?(dialled|dialed|are calling)|please try (again )?later|out of coverage|busy on another call|"
+    r"आप जिस नंबर|स्विच ऑफ|पहुंच से बाहर|संदेश छोड़|"
+    r"நீங்கள் அழைக்கும்|தொடர்பு கொள்ள முடியாது|"
+    r"మీరు డయల్ చేసిన|స్విచ్ ఆఫ్|"
+    r"ನೀವು ಕರೆ ಮಾಡಿರುವ|ಸ್ವಿಚ್ ಆಫ್", re.IGNORECASE)
+
+
 def _outcome(status: str, extracted: dict, transcript: str | None, summary: str | None = None,
-             callback: str | None = None) -> str:
-    """Answered calls are always classed as interested or not_interested (or wrong_number), never "completed"."""
+             callback: str | None = None, voicemail: bool = False) -> str:
+    """The Outcome column without Claude (with Claude, read_call decides it). Only a clear sign makes a call
+    Interested: an answering machine is "voicemail", a call without a clear answer "no_response"."""
     if status in NOT_REACHED:
         return NOT_REACHED[status]
     if not transcript or "user:" not in transcript.lower():
-        return "no_answer"  # picked up by voicemail or hung up without speaking
+        return "no_answer"  # picked up but nobody spoke
+    customer = " ".join(line for line in transcript.splitlines() if line.lower().lstrip().startswith("user:"))
+    if voicemail or MACHINE_CUES.search(customer):
+        return "voicemail"
     value = (_find_extracted(extracted, "outcome") or "").strip().lower().replace(" ", "_").replace("-", "_")
     if value == "wrong_number":
         return value
@@ -172,13 +185,10 @@ def _outcome(status: str, extracted: dict, transcript: str | None, summary: str 
         return "interested"
     if value in NEGATIVE:
         return "not_interested"
-    # No usable extraction from Bolna: judge from the call summary (negative cues first: "not interested").
-    text = (summary or "").lower()
-    if any(cue in text for cue in NEGATIVE_CUES):
+    # No usable outcome from Bolna: only a clear "no" counts; anything else is not a sign of interest.
+    if any(cue in (summary or "").lower() for cue in NEGATIVE_CUES):
         return "not_interested"
-    if any(cue in text for cue in POSITIVE_CUES):
-        return "interested"
-    return "not_interested"
+    return "no_response"
 
 
 def log_call_result(lead: dict, execution: dict, fields: dict) -> None:
@@ -346,12 +356,14 @@ class CampaignWorker:
     def apply_execution(self, lead: dict, execution: dict) -> None:
         fields = {k: v for k, v in parse_execution(execution).items() if v is not None}
         if lead.get("ai_read"):  # Claude's reading of this call stands; later Bolna updates don't redo it
-            for key in ("callback_time", "key_points"):
+            for key in ("callback_time", "key_points", "outcome"):
                 fields.pop(key, None)
         fields.update(self.read_call(lead, fields))
         # A customer who agreed to a time is a warm lead, whatever the summary sounded like.
         booked = fields.get("callback_time") or (lead.get("callback_time") if lead.get("ai_read") else None)
-        if booked and fields.get("status") == "completed" and fields.get("outcome") != "wrong_number":
+        outcome = fields.get("outcome") or (lead.get("outcome") if lead.get("ai_read") else None)
+        if (booked and fields.get("status") == "completed"
+                and outcome not in ("wrong_number", "voicemail", "no_answer")):
             fields["outcome"] = "interested"
         self.store.update_lead(lead["id"], **fields)
         if fields.get("status") in TERMINAL_STATUSES and lead.get("status") not in TERMINAL_STATUSES:
@@ -369,8 +381,8 @@ class CampaignWorker:
             self.bill(lead, fields.get("duration_seconds") or 0)
 
     def read_call(self, lead: dict, fields: dict) -> dict:
-        """Once per answered call, have Claude fill Call booked for and Key points from the transcript (the Outcome
-        is decided as before). Calls nobody spoke on are not sent."""
+        """Once per answered call, have Claude fill Outcome, Call booked for and Key points from the transcript.
+        Calls nobody spoke on are not sent."""
         transcript = fields.get("transcript") or ""
         if (self.extractor is None or fields.get("status") != "completed" or lead.get("ai_read")
                 or not re.search(r"^\s*user\s*:", transcript, flags=re.I | re.M)):
@@ -387,9 +399,13 @@ class CampaignWorker:
                 self._extracting.discard(lead["id"])
         if not result:
             return {}
-        log.info("call read by Claude: execution=%s booked=%s key_points=%s", lead.get("execution_id"),
-                 "yes" if result["callback_time"] else "no", "yes" if result["key_points"] else "no")
-        return {**{k: v for k, v in result.items() if v}, "ai_read": True}
+        log.info("call read by Claude: execution=%s outcome=%s booked=%s key_points=%s", lead.get("execution_id"),
+                 result.get("outcome"), "yes" if result["callback_time"] else "no",
+                 "yes" if result["key_points"] else "no")
+        read = {**{k: v for k, v in result.items() if v}, "ai_read": True}
+        if result.get("outcome") in ("voicemail", "wrong_number"):
+            read["callback_time"] = None  # no real conversation: drop any time Bolna's summary invented
+        return read
 
     def collect_extractions(self, now: datetime) -> None:
         """Re-read answered calls until Bolna's extraction (Call booked for, Key points) arrives, or give up."""

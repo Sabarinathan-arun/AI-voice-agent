@@ -31,6 +31,7 @@ OUTCOME_COLORS = {  # fill, font
     "busy": ("F1F2F6", "5B6378"),
     "voicemail": ("F1F2F6", "5B6378"),
     "no_conversation": ("F1F2F6", "5B6378"),
+    "no_response": ("FFF4E0", "A35A00"),
     "failed": ("FDECEA", "B42318"),
 }
 NOT_REACHED = {"no_answer", "busy", "failed", "cancelled", "voicemail", "unknown"}

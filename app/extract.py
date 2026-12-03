@@ -1,4 +1,4 @@
-"""Fills a call's Call booked for and Key points by having Claude read the transcript.
+"""Fills a call's Outcome, Call booked for and Key points by having Claude read the transcript.
 
 Used when ANTHROPIC_API_KEY is set. It does not depend on Bolna returning extracted data: after an answered call,
 the transcript Bolna already gives us is sent to Claude, which returns the two fields as JSON.
@@ -18,6 +18,11 @@ MODEL = "claude-haiku-5-5"  # fast and inexpensive; enough for two fields per ca
 SYSTEM = (
     "You read transcripts of outbound sales phone calls made by an AI agent for an Indian business. The customer "
     "may speak any Indian language, English, or a mix. Fill the fields from what was actually said; never guess.\n"
+    "- outcome: interested = the customer clearly showed interest, asked about the offer, or agreed to a call "
+    "back, visit, demo or meeting; not_interested = they declined or weren't keen; no_response = a real person "
+    "answered but didn't engage or gave no clear answer; voicemail = no real person (answering machine, voicemail "
+    "greeting, 'number not reachable / switched off' announcement, caller tune, IVR); wrong_number = they said it's "
+    "the wrong number or don't know the business. If unsure whether they're interested, don't choose interested.\n"
     "- callback_time: the date and time the customer agreed to for a call back, visit, demo or meeting, written "
     "in English as they said it (for example \"Saturday 10 am\", \"tomorrow evening\"). Empty string if no time "
     "was agreed.\n"
@@ -28,10 +33,12 @@ SYSTEM = (
 SCHEMA = {
     "type": "object",
     "properties": {
+        "outcome": {"type": "string",
+                    "enum": ["interested", "not_interested", "no_response", "voicemail", "wrong_number"]},
         "callback_time": {"type": "string"},
         "key_points": {"type": "string"},
     },
-    "required": ["callback_time", "key_points"],
+    "required": ["outcome", "callback_time", "key_points"],
     "additionalProperties": False,
 }
 
@@ -70,7 +77,12 @@ class CallExtractor:
         except ValueError:
             log.warning("Claude returned call results that aren't JSON")
             return None
-        return {key: (data.get(key) or "").strip() or None for key in ("callback_time", "key_points")}
+        result = {key: (data.get(key) or "").strip() or None for key in ("callback_time", "key_points")}
+        outcome = (data.get("outcome") or "").strip()
+        result["outcome"] = outcome if outcome in OUTCOMES else None
+        if result["outcome"] in ("voicemail", "wrong_number"):  # no real conversation: nothing was booked
+            result["callback_time"] = None
+        return result
 
 
     def spoken_names(self, names: list[str], language: str) -> dict[str, str]:
@@ -108,6 +120,7 @@ class CallExtractor:
         return result
 
 
+OUTCOMES = ("interested", "not_interested", "no_response", "voicemail", "wrong_number")
 NAME_BATCH = 200
 SPOKEN_NAMES_SYSTEM = (
     "You prepare names for a text-to-speech voice speaking {language} on a phone call. For each name in the JSON "
