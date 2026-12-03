@@ -608,43 +608,6 @@ def test_greeting_and_prompt_use_the_spoken_business_name():
     assert call_user_data({**campaign, "spoken_names": {}}, {"name": "SABARI"})["customer_name"] == "Sabari"
 
 
-def test_calls_use_the_customers_own_number_when_set(client, bolna, payments):
-    signup(client)
-    top_up(client, payments)
-    cid = client.post("/api/campaigns").json()["campaign_id"]
-    bad = client.put(f"/api/campaigns/{cid}/setup", json={**SETUP, "caller_number": "12"})
-    assert bad.status_code == 422 and "calling number" in bad.json()["detail"]
-    saved = client.put(f"/api/campaigns/{cid}/setup", json={**SETUP, "caller_number": "98765 00000"}).json()
-    assert saved["campaign"]["caller_number"] == "+919876500000"          # normalised like lead numbers
-    client.post(f"/api/campaigns/{cid}/leads", files={"file": ("l.csv", CSV, "text/csv")})
-    client.post(f"/api/campaigns/{cid}/start")
-    client.worker.tick()
-    assert bolna.from_numbers == ["+919876500000", "+919876500000"]
-    nxt = client.post("/api/campaigns").json()["campaign_id"]           # pre-filled for the next campaign
-    assert client.get(f"/api/campaigns/{nxt}").json()["campaign"]["caller_number"] == "+919876500000"
-
-
-def test_default_number_when_empty_or_refused(client, bolna, payments):
-    signup(client)
-    top_up(client, payments)
-    cid = ready_campaign(client)                                         # no calling number
-    client.post(f"/api/campaigns/{cid}/start")
-    client.worker.tick()
-    assert bolna.from_numbers == [None, None]                            # BOLNA_FROM_NUMBER / Bolna's default
-
-    bolna.from_numbers.clear()
-    bolna.refuse_numbers.add("+919876500000")                            # not on the Bolna account
-    cid2 = client.post("/api/campaigns").json()["campaign_id"]
-    client.put(f"/api/campaigns/{cid2}/setup", json={**SETUP, "caller_number": "+91 98765 00000"})
-    client.post(f"/api/campaigns/{cid2}/leads", files={"file": ("l.csv", CSV, "text/csv")})
-    client.post(f"/api/campaigns/{cid2}/start")
-    client.worker.tick()
-    data = client.get(f"/api/campaigns/{cid2}").json()
-    assert data["campaign"]["caller_number_rejected"] is True            # the page shows a note
-    assert bolna.from_numbers == [None, None]                            # both calls still went out
-    assert all(l["status"] != "failed" for l in data["leads"])
-
-
 def test_claude_marks_answering_machines_as_voicemail_not_interested(settings, bolna, payments):
     from fastapi.testclient import TestClient
     from app.main import create_app

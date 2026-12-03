@@ -13,7 +13,6 @@ class FakeBolna:
 
     def __init__(self):
         self.agents, self.deleted, self.calls, self.executions = [], [], [], {}
-        self.from_numbers, self.refuse_numbers = [], set()  # calling number used per call; numbers to refuse
 
     def create_agent(self, campaign, webhook_url, voice=None):
         self.agents.append({**campaign, "_voice": voice})
@@ -22,11 +21,7 @@ class FakeBolna:
     def delete_agent(self, agent_id):
         self.deleted.append(agent_id)
 
-    def start_call(self, agent_id, phone, user_data, from_number=None):
-        if from_number in self.refuse_numbers:
-            from app.bolna import BolnaError
-            raise BolnaError('Bolna POST /call returned 400: {"message": "from_phone_number not found"}')
-        self.from_numbers.append(from_number)
+    def start_call(self, agent_id, phone, user_data):
         execution_id = f"exec-{len(self.calls)}"
         self.calls.append((agent_id, phone, user_data))
         self.executions[execution_id] = {"id": execution_id, "status": "ringing"}

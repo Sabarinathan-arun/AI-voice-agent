@@ -98,10 +98,6 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
   follow the agent's gender (बोल रहा/रही हूँ). The agent's replies are written by Google
   `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
   Bolna refuses it, `gemini-3.5-flash` is used (`FALLBACK_LLMS`). No OpenAI model is used.
-- **Calling number:** a campaign can call from the customer's own number (setup field "Calling number",
-  pre-filled for their next campaign). The number must already be on the Bolna account (bought in Bolna, or
-  connected from their phone provider, with KYC/DLT). Empty: `BOLNA_FROM_NUMBER`, else Bolna's default. If Bolna
-  refuses it, that call and the rest of the campaign use the default number and the campaign page says so.
 - **Pronunciation of names:** when a campaign starts, Claude (`ANTHROPIC_API_KEY`) rewrites the lead names and the
   business name once in the call language's script as they're said (Sabari -> சபரி), so the voice doesn't read
   English-letter names with that language's sounds ("saabaarii") or spell brand names out. Stored on the campaign

@@ -318,22 +318,10 @@ class CampaignWorker:
         if not self.store.claim_dial(lead["id"]):  # the campaign was stopped since the lead was picked
             return
         self.store.update_lead(lead["id"], called_at=iso(now))
-        own = campaign.get("caller_number") if not campaign.get("caller_number_rejected") else None
         try:
-            try:
-                execution_id = self.bolna.start_call(campaign["bolna_agent_id"], lead["phone"],
-                                                     call_user_data(campaign, lead), from_number=own or None)
-            except BolnaError as exc:
-                if not own or not re.search(r" 4\d\d: ", str(exc)):
-                    raise
-                # Bolna refused the customer's own number (not on the account, not verified, ...): use the
-                # default number for this and later calls, and show a note on the campaign page.
-                log.warning("Bolna refused calling number %s for campaign %s; using the default number: %s",
-                            own, campaign["id"], exc)
-                self.store.update_campaign(campaign["id"], caller_number_rejected=True)
-                campaign["caller_number_rejected"] = True
-                execution_id = self.bolna.start_call(campaign["bolna_agent_id"], lead["phone"],
-                                                     call_user_data(campaign, lead))
+            execution_id = self.bolna.start_call(
+                campaign["bolna_agent_id"], lead["phone"], call_user_data(campaign, lead)
+            )
         except BolnaError as exc:
             log.warning("call to lead %s failed: %s", lead["id"], exc)
             self.store.update_lead(lead["id"], status="failed", outcome="failed", error=str(exc)[:500])

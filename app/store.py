@@ -22,8 +22,6 @@ UNFINISHED_LEAD_STATUSES = ("pending", *IN_FLIGHT)
 NEW_CAMPAIGN = {
     "business_name": None, "business_description": None, "product_details": None, "sales_instructions": None,
     "welcome_message": None, "language": None, "voice": None,
-    "caller_number": "",      # customer's own calling number on the Bolna account; "" = default number
-    "caller_number_rejected": False,  # Bolna refused it, so calls use the default number
     "spoken_names": {},       # {name: how the voice should be given it}, filled when calling starts
     "detail_fields": [],      # extra Excel columns: [{"key": "city", "label": "City"}, ...]
     "bolna_agent_id": None,

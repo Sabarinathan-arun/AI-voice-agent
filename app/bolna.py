@@ -411,12 +411,10 @@ class BolnaClient:
     def delete_agent(self, agent_id: str) -> None:
         self._request("DELETE", f"/v2/agent/{agent_id}")
 
-    def start_call(self, agent_id: str, phone: str, user_data: dict, from_number: str | None = None) -> str:
-        """from_number: the customer's own calling number (on the Bolna account); else BOLNA_FROM_NUMBER, else
-        Bolna's default for the agent."""
+    def start_call(self, agent_id: str, phone: str, user_data: dict) -> str:
         body = {"agent_id": agent_id, "recipient_phone_number": phone, "user_data": user_data}
-        if from_number or self.settings.bolna_from_number:
-            body["from_phone_number"] = from_number or self.settings.bolna_from_number
+        if self.settings.bolna_from_number:
+            body["from_phone_number"] = self.settings.bolna_from_number
         data = self._request("POST", "/call", json=body)
         execution_id = data.get("execution_id") or data.get("call_id")
         if not execution_id:
