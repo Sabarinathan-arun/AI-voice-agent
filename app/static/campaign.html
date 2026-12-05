@@ -91,12 +91,6 @@
             <b id="welcome-lang"></b>, so the call would start in English. Clear it to use the greeting shown, or write it in that language.</p>
         </div>
         <div class="full">
-          <label for="pronunciations">Pronunciations <span class="opt">(optional)</span></label>
-          <textarea id="pronunciations" maxlength="3000" placeholder="One per line, e.g.&#10;ZIFM = zif em&#10;software = சாஃப்ட்வேர்"></textarea>
-          <p class="hint">How the agent should say brand names or words it gets wrong. Brand names and common English
-            words in your details are prepared automatically; lines here always win.</p>
-        </div>
-        <div class="full">
           <label>Choose your AI agent</label>
           <div class="voices" id="voices" role="radiogroup" aria-label="AI agent"></div>
           <p class="hint">Both agents use the same sales script and speak your chosen language.</p>
@@ -172,7 +166,7 @@
 const params = new URLSearchParams(location.search);
 const id = params.get('id');
 const api = (path, opts) => call(`/api/campaigns/${encodeURIComponent(id)}${path}`, opts);
-const FIELDS = ['business_name', 'business_description', 'product_details', 'sales_instructions', 'welcome_message', 'language', 'pronunciations'];
+const FIELDS = ['business_name', 'business_description', 'product_details', 'sales_instructions', 'welcome_message', 'language'];
 let timer = null, formFilled = false;
 
 function renderVoices(voices) {

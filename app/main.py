@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
 from .accounts import Accounts
-from .bolna import LANGUAGES, BolnaError, default_greeting, load_voices, make_bolna_client, parse_pronunciations
+from .bolna import LANGUAGES, BolnaError, default_greeting, load_voices, make_bolna_client
 from .config import Settings, load_settings
 from .export import build_results_workbook
 from .extract import make_extractor
@@ -37,7 +37,7 @@ STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 SESSION_COOKIE = "intuvora_session"
 PROFILE_FIELDS = ("business_name", "business_description", "product_details", "sales_instructions",
-                  "welcome_message", "language", "voice", "pronunciations")
+                  "welcome_message", "language", "voice")
 
 
 class SessionIn(BaseModel):
@@ -56,7 +56,6 @@ class SetupIn(BaseModel):
     welcome_message: str = Field(default="", max_length=500)
     language: str = Field(default="English", max_length=50)
     voice: str = Field(default="", max_length=100)
-    pronunciations: str = Field(default="", max_length=3000)  # optional "word = how to say it" lines
 
     @field_validator("language")
     @classmethod
@@ -365,25 +364,6 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
         log.info("names prepared for %s speech: %d of %d", language, len(converted), len(set(names)))
         return converted
 
-    def pronunciation_rules(campaign: dict) -> list[dict]:
-        """How the voice should say brand names and English words, for this campaign's language: the customer's own
-        "word = how to say it" lines, plus (with ANTHROPIC_API_KEY) Claude's list from the business text. The
-        customer's lines win; at most 100 (Bolna's limit)."""
-        rules = {}
-        if extractor is not None:
-            text = "\n".join(campaign.get(k) or "" for k in ("business_name", "business_description",
-                                                              "product_details", "sales_instructions"))
-            try:
-                for rule in extractor.pronunciations(text, campaign.get("language") or "English"):
-                    rules[rule["word"].lower()] = rule
-            except Exception:  # never stop a campaign over pronunciation help
-                log.exception("could not prepare pronunciations")
-        for rule in parse_pronunciations(campaign.get("pronunciations") or ""):
-            rules[rule["word"].lower()] = rule
-        log.info("pronunciation rules for %s: %s", campaign.get("language"),
-                 ", ".join(f"{r['word']}->{r['say_as']}" for r in rules.values()) or "none")
-        return list(rules.values())[:100]
-
     @app.post("/api/campaigns/{campaign_id}/start")
     def start_campaign(campaign_id: str, user: dict = Depends(current_user)):
         campaign = get_campaign_or_404(campaign_id, user)
@@ -405,9 +385,7 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
         if not store.transition_campaign(campaign_id, "setup", "starting"):  # double click / second tab
             raise HTTPException(409, "This campaign is already starting.")
         campaign["spoken_names"] = spoken_names(campaign)
-        campaign["pronunciation_rules"] = pronunciation_rules(campaign)
-        store.update_campaign(campaign_id, spoken_names=campaign["spoken_names"],
-                              pronunciation_rules=campaign["pronunciation_rules"])
+        store.update_campaign(campaign_id, spoken_names=campaign["spoken_names"])
         try:
             agent_id = bolna.create_agent(campaign, webhook_url, voice)
         except (BolnaError, OSError, ValueError) as exc:

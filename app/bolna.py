@@ -272,8 +272,6 @@ def build_agent_payload(template_path: str, campaign: dict, webhook_url: str | N
         if voice and tools.get("synthesizer") is not None:
             synth = tools["synthesizer"]
             synth["provider"], synth["provider_config"] = voice_for_language(voice, language, region_codes)
-            if campaign.get("pronunciation_rules"):  # how to say brand names and English words in this language
-                synth["pronunciation_rules"] = campaign["pronunciation_rules"][:100]
         if multilingual and auto_language and voice and tools.get("synthesizer") is not None:
             tools["multilingual_config"] = multilingual_config(tools["synthesizer"], voice, language, region_codes)
     payload.setdefault("agent_prompts", {}).setdefault("task_1", {})["system_prompt"] = build_system_prompt(
@@ -290,25 +288,12 @@ def multilingual_config(base_synth: dict, voice: dict, language: str, region: bo
     for name, code in LANGUAGES.items():
         key = language_code(name, region)
         provider, config = voice_for_language(voice, name, region)
-        synth = {**copy.deepcopy(base_synth), "provider": provider, "provider_config": config}
-        if name != language:  # the rules are written for the campaign language
-            synth.pop("pronunciation_rules", None)
         languages[key] = {"language": key,
                           "transcriber": {**INDIAN_TRANSCRIBER, "language": AUTO_DETECT},
-                          "synthesizer": synth}
+                          "synthesizer": {**copy.deepcopy(base_synth), "provider": provider, "provider_config": config}}
     return {"enabled": True, "active_language": language_code(language, region),
             "language_switch_trigger": "caller_requested",  # switch only when the customer asks
             "languages": languages}
-
-
-def parse_pronunciations(text: str) -> list[dict]:
-    """The customer's "ZIFM = zif em" lines (also "ZIFM: zif em" or "ZIFM -> zif em") as Bolna rules."""
-    rules = []
-    for line in (text or "").splitlines():
-        parts = re.split(r"\s*(?:=|->|:)\s*", line.strip(), maxsplit=1)
-        if len(parts) == 2 and parts[0] and parts[1]:
-            rules.append({"word": parts[0][:50], "say_as": parts[1][:100]})
-    return rules
 
 
 def readable(name: str) -> str:
@@ -357,16 +342,6 @@ class BolnaClient:
         return resp.json() if resp.content else {}
 
     def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None) -> str:
-        try:
-            return self._create_agent_with_voice(campaign, webhook_url, voice)
-        except BolnaError as exc:
-            # Refused pronunciation rules: create the agent without them rather than not at all.
-            if " 400: " not in str(exc) or not campaign.get("pronunciation_rules"):
-                raise
-            log.warning("Bolna refused the pronunciation rules; creating the agent without them: %s", exc)
-            return self._create_agent_with_voice({**campaign, "pronunciation_rules": []}, webhook_url, voice)
-
-    def _create_agent_with_voice(self, campaign: dict, webhook_url: str | None, voice: dict | None) -> str:
         try:
             try:
                 data = self._create_with_languages(campaign, webhook_url, voice)

@@ -552,11 +552,6 @@ class FakeNamer:
         known = {"Asha": "ஆஷா", "Ravi": "ரவி", "Acme Solar": "ஆக்மி சோலார்"}
         return {n: known[n] for n in names if n in known}
 
-    def pronunciations(self, text, language):
-        if self.fail:
-            raise RuntimeError("Claude unavailable")
-        return [{"word": "software", "say_as": "சாஃப்ட்வேர்"}, {"word": "ZIFM", "say_as": "ஸிஃப்எம்"}]
-
 
 def _start_with_namer(settings, bolna, payments, namer, language="Tamil"):
     from fastapi.testclient import TestClient
@@ -672,29 +667,3 @@ def test_balance_low_reported_after_dialling_puts_the_lead_back(client, bolna, p
     data = client.get(f"/api/campaigns/{cid}").json()
     assert data["leads"][0]["status"] == "pending" and not data["leads"][0].get("outcome")
     assert data["campaign"]["provider_paused"] is True and data["campaign"]["status"] == "running"
-
-
-
-def test_pronunciation_rules_prepared_at_start_and_own_lines_win(settings, bolna, payments):
-    from fastapi.testclient import TestClient
-    from app.main import create_app
-    from tests.conftest import FakeAuth
-    app = create_app(settings, bolna=bolna, payments=payments, auth=FakeAuth(), run_worker=False,
-                     extractor=FakeNamer())
-    with TestClient(app) as c:
-        signup(c)
-        top_up(c, payments)
-        cid = c.post("/api/campaigns").json()["campaign_id"]
-        c.put(f"/api/campaigns/{cid}/setup", json={**SETUP, "pronunciations": "ZIFM = ஜிஃப்எம்\nbad line"})
-        c.post(f"/api/campaigns/{cid}/leads", files={"file": ("l.csv", CSV, "text/csv")})
-        assert c.post(f"/api/campaigns/{cid}/start").status_code == 200
-        nxt = c.post("/api/campaigns").json()["campaign_id"]
-        prefilled = c.get(f"/api/campaigns/{nxt}").json()["campaign"]["pronunciations"]
-    rules = {r["word"]: r["say_as"] for r in bolna.agents[0]["pronunciation_rules"]}
-    assert rules == {"software": "சாஃப்ட்வேர்", "ZIFM": "ஜிஃப்எம்"}   # Claude's list, the customer's line wins
-    assert prefilled.startswith("ZIFM = ")                               # kept for the next campaign
-
-
-def test_pronunciation_help_never_blocks_a_campaign(settings, bolna, payments):
-    _start_with_namer(settings, bolna, payments, FakeNamer(fail=True))
-    assert bolna.agents and bolna.agents[0]["pronunciation_rules"] == []
