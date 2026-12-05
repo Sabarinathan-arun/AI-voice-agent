@@ -11,15 +11,6 @@
       "model": "sonic-3",
       "speed": 0.9
     },
-    "fallback": {
-      "provider": "sarvam",
-      "provider_config": {
-        "voice": "Shubh",
-        "voice_id": "shubh",
-        "model": "bulbul:v3",
-        "speed": 0.9
-      }
-    },
     "sample_url": ""
   },
   {
@@ -33,15 +24,6 @@
       "voice_id": "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff",
       "model": "sonic-3",
       "speed": 0.9
-    },
-    "fallback": {
-      "provider": "sarvam",
-      "provider_config": {
-        "voice": "Ritu",
-        "voice_id": "ritu",
-        "model": "bulbul:v3",
-        "speed": 0.9
-      }
     },
     "sample_url": ""
   }

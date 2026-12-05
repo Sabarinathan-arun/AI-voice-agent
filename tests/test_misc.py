@@ -578,30 +578,27 @@ def test_flash_lite_falls_back_to_gemini_flash(settings):
 
 
 
-def test_refused_cartesia_voice_falls_back_to_sarvam(settings):
-    from app.bolna import BolnaClient, load_voices
+def test_refused_voice_is_reported_never_swapped(settings):
+    # No backup voices: Arjun is always Cartesia Rohan, Kavya always Cartesia Kavitha. If Bolna refuses the voice,
+    # the campaign doesn't start and shows Bolna's reason, instead of calling with a different voice.
+    from app.bolna import BolnaClient, BolnaError, load_voices
     sent = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.method == "GET":
-            return httpx.Response(200, json={})
-        if request.url.path != "/v2/agent":
-            return httpx.Response(201, json={"id": "x"})
         synth = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["synthesizer"]
         sent.append((synth["provider"], synth["provider_config"]["voice_id"]))
-        if synth["provider"] == "cartesia":
-            return httpx.Response(400, json={"message": "Invalid voice_id for provider cartesia"})
-        return httpx.Response(200, json={"agent_id": "agent-c"})
+        return httpx.Response(400, json={"message": "Invalid voice_id for provider cartesia"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
-    kavya = load_voices(settings.voices_path)[1]
-    assert client.create_agent(campaign, None, kavya) == "agent-c"
-    assert sent[0] == ("cartesia", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")
-    assert sent[-1] == ("sarvam", "ritu")  # Kavya's backup voice; the campaign still starts
-
+    arjun = load_voices(settings.voices_path)[0]
+    assert "fallback" not in arjun and arjun["provider_config"]["voice"] == "Rohan"
+    with pytest.raises(BolnaError, match="Invalid voice_id"):
+        client.create_agent(campaign, None, arjun)
+    assert {provider for provider, _ in sent} == {"cartesia"}
+    assert {voice for _, voice in sent} == {"4877b818-c7fe-4c89-b1cf-eadf8e23da72"}  # never Sarvam Shubh
 
 
 def test_every_language_gets_the_sales_strategy():
