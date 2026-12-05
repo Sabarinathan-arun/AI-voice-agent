@@ -212,6 +212,23 @@ def log_call_result(lead: dict, execution: dict, fields: dict) -> None:
              telephony.get("hangup_reason") or telephony.get("hangup_by") or "-",
              (execution.get("error_message") or execution.get("error") or "-"),
              _extracted_keys(execution), ",".join(sorted(execution)))
+    latency = _numbers(execution.get("latency_data"))
+    if latency:  # where the time goes on each turn: speech-to-text, AI reply, voice (numbers only)
+        log.info("call latency: execution=%s %s", execution.get("id") or lead.get("execution_id"),
+                 " ".join(f"{k}={v}" for k, v in latency[:40]))
+
+
+def _numbers(value, prefix: str = "") -> list[tuple[str, float]]:
+    """The numeric leaves of Bolna's latency_data as (path, value), so no text from the call is ever logged."""
+    if isinstance(value, bool):
+        return []
+    if isinstance(value, (int, float)):
+        return [(prefix or "value", round(value, 3))]
+    items = value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else []
+    found = []
+    for key, item in items:
+        found += _numbers(item, f"{prefix}.{key}" if prefix else str(key))
+    return found
 
 
 def _extracted_keys(execution: dict) -> str:

@@ -667,3 +667,16 @@ def test_balance_low_reported_after_dialling_puts_the_lead_back(client, bolna, p
     data = client.get(f"/api/campaigns/{cid}").json()
     assert data["leads"][0]["status"] == "pending" and not data["leads"][0].get("outcome")
     assert data["campaign"]["provider_paused"] is True and data["campaign"]["status"] == "running"
+
+
+def test_call_latency_is_logged_as_numbers_only(caplog):
+    import logging
+    from app.worker import log_call_result
+    execution = {"id": "e9", "latency_data": {"turns": [{"transcriber": 0.42, "llm": 1.8, "synthesizer": 2.9,
+                                                         "text": "customer words never logged"}],
+                                              "first_audio_ms": 5100}}
+    with caplog.at_level(logging.INFO):
+        log_call_result({"execution_id": "e9"}, execution, {"status": "completed", "transcript": ""})
+    line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("call latency"))
+    assert "turns.0.llm=1.8" in line and "turns.0.synthesizer=2.9" in line and "first_audio_ms=5100" in line
+    assert "customer words" not in line
