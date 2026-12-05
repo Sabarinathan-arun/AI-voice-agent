@@ -724,3 +724,48 @@ def test_multilingual_config_is_dropped_if_bolna_refuses_it(settings, caplog):
     assert sent[0] is True and sent[-1] is False          # tried, refused, created without it
     assert "Bolna refused the multilingual config" in caplog.text
     assert "multilingual config: NOT saved" in caplog.text
+
+
+
+def test_pronunciation_rules_reach_bolna(settings):
+    from app.bolna import load_voices, parse_pronunciations
+    assert parse_pronunciations("ZIFM = zif em\nsoftware: சாஃப்ட்வேர்\nCRM -> C R M\njunk") == [
+        {"word": "ZIFM", "say_as": "zif em"}, {"word": "software", "say_as": "சாஃப்ட்வேர்"},
+        {"word": "CRM", "say_as": "C R M"}]
+    rules = [{"word": "software", "say_as": "சாஃப்ட்வேர்"}]
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Tamil", "pronunciation_rules": rules}
+    kavya = load_voices(settings.voices_path)[1]
+    tools = build_agent_payload(settings.bolna_agent_template, campaign, None, kavya)["agent_config"]["tasks"][0][
+        "tools_config"]
+    assert tools["synthesizer"]["pronunciation_rules"] == rules
+    ml = build_agent_payload(settings.bolna_agent_template, campaign, None, kavya, multilingual=True)[
+        "agent_config"]["tasks"][0]["tools_config"]["multilingual_config"]["languages"]
+    assert ml["ta"]["synthesizer"]["pronunciation_rules"] == rules       # written for the campaign language only
+    assert "pronunciation_rules" not in ml["hi"]["synthesizer"]
+
+
+def test_refused_pronunciation_rules_dont_stop_the_campaign(settings, caplog):
+    import logging
+    from app.bolna import BolnaClient, load_voices
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={})
+        if request.url.path != "/v2/agent":
+            return httpx.Response(201, json={"id": "x"})
+        synth = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["synthesizer"]
+        sent.append("pronunciation_rules" in synth)
+        if "pronunciation_rules" in synth:
+            return httpx.Response(400, json={"message": "Invalid pronunciation_rules"})
+        return httpx.Response(200, json={"agent_id": "agent-p"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Tamil", "pronunciation_rules": [{"word": "software", "say_as": "சாஃப்ட்வேர்"}]}
+    with caplog.at_level(logging.WARNING):
+        assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-p"
+    assert sent[0] is True and sent[-1] is False
+    assert "Bolna refused the pronunciation rules" in caplog.text

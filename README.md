@@ -111,6 +111,11 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   goes back to the queue uncharged, calling pauses for every campaign, and the campaign page says calls will resume
   automatically. Calls are retried every 5 minutes and resume on their own once Bolna is topped up. Render's log
   shows `BOLNA BALANCE LOW` when it happens; turn on Bolna's low-balance alerts too.
+- **Pronunciation of words:** Bolna `pronunciation_rules` (`{word, say_as}`, up to 100) on the voice. When a
+  campaign starts, Claude lists the brand/product names and English words a voice in the call language would say
+  wrongly (e.g. Tamil `software -> சாஃப்ட்வேர்`, `ZIFM -> ...`), and the customer's own "word = how to say it"
+  lines (setup field "Pronunciations") are added and always win. Sent for the campaign language; if Bolna refuses
+  them, the agent is created without them (logged).
 - **Pronunciation of names:** when a campaign starts, Claude (`ANTHROPIC_API_KEY`) rewrites the lead names and the
   business name once in the call language's script as they're said (Sabari -> சபரி), so the voice doesn't read
   English-letter names with that language's sounds ("saabaarii") or spell brand names out. Stored on the campaign

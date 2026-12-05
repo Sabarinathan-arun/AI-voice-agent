@@ -85,6 +85,30 @@ class CallExtractor:
         return result
 
 
+    def pronunciations(self, text: str, language: str) -> list[dict]:
+        """[{"word", "say_as"}] for the brand names and English words a {language} voice would say wrongly."""
+        try:
+            response = self._client.messages.create(
+                model=MODEL,
+                max_tokens=8000,
+                system=PRONUNCIATION_SYSTEM.format(language=language),
+                messages=[{"role": "user", "content": f"<business_text>\n{text}\n</business_text>"}],
+                output_config={"effort": "low", "format": {"type": "json_schema", "schema": PRONUNCIATION_SCHEMA}},
+            )
+        except anthropic.APIError as exc:
+            log.warning("Claude could not prepare pronunciations: %s", exc)
+            return []
+        if response.stop_reason in ("refusal", "max_tokens"):
+            return []
+        text_out = next((block.text for block in response.content if block.type == "text"), "")
+        try:
+            rules = json.loads(text_out).get("rules") or []
+        except ValueError:
+            return []
+        return [{"word": r["word"].strip()[:50], "say_as": r["say_as"].strip()[:100]} for r in rules
+                if (r.get("word") or "").strip() and (r.get("say_as") or "").strip()
+                and r["word"].strip().lower() != r["say_as"].strip().lower()]
+
     def spoken_names(self, names: list[str], language: str) -> dict[str, str]:
         """{name: how it is written to be said in `language`} for people's, place and brand names, so the voice
         pronounces them properly (Sabari -> சபரி in Tamil, not "saabaarii"; Intuvora as a word, not spelled out).
@@ -120,6 +144,27 @@ class CallExtractor:
         return result
 
 
+PRONUNCIATION_SYSTEM = (
+    "You prepare a pronunciation list for a text-to-speech voice speaking {language} on an Indian sales phone call. "
+    "From the business text, list the words the voice is likely to say wrongly: brand, company and product names "
+    "(especially ones in capitals or unusual spellings, like ZIFM), acronyms, and the English technical or business "
+    "words a salesperson for this business will say (for example software, app, dashboard, subscription). Also add "
+    "up to ten such English words likely in this conversation even if not in the text.\n"
+    "For each, give `word` exactly as it would be written and `say_as`: how to write it so a {language} voice says "
+    "it the way people in India say it. For Indian languages write say_as in {language}'s own script as it sounds "
+    "(for Tamil: software -> சாஃப்ட்வேர்); for English write a plain respelling only if needed (ZIFM -> Zif em). "
+    "Keep a real spelled-out acronym spelled out (HDFC -> H D F C). At most 40 entries; skip ordinary words the "
+    "voice says correctly."
+)
+PRONUNCIATION_SCHEMA = {
+    "type": "object",
+    "properties": {"rules": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"word": {"type": "string"}, "say_as": {"type": "string"}},
+        "required": ["word", "say_as"], "additionalProperties": False}}},
+    "required": ["rules"],
+    "additionalProperties": False,
+}
 OUTCOMES = ("interested", "not_interested", "no_response", "voicemail", "wrong_number")
 NAME_BATCH = 200
 SPOKEN_NAMES_SYSTEM = (
