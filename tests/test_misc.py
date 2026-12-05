@@ -435,7 +435,7 @@ def test_each_language_gets_only_its_own_native_guide():
             assert "<NAME>" not in prompt and "<BUSINESS>" not in prompt and "Arjun" in prompt
             assert "Sri Solar" in prompt and "3kW rooftop" in prompt and "Book a visit" in prompt
             assert ("continue in it, spoken the everyday way" in prompt) == switching
-            assert len(prompt.encode()) < 4500, (language, len(prompt.encode()))  # short: cheap and clear
+            assert len(prompt.encode()) < 5000, (language, len(prompt.encode()))  # short: cheap and clear
             # Nothing that makes the voice hesitate or the agent talk more.
             assert prompt.count("...") == 1  # only in the rule that forbids it
             for removed in ("Reactions:", "When they cut in", "Coming back", "imperfection", "linking words",
@@ -599,3 +599,17 @@ def test_refused_cartesia_voice_falls_back_to_sarvam(settings):
     assert client.create_agent(campaign, None, kavya) == "agent-c"
     assert sent[0] == ("cartesia", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")
     assert sent[-1] == ("sarvam", "ritu")  # Kavya's backup voice; the campaign still starts
+
+
+
+def test_every_language_gets_the_sales_strategy():
+    from app.bolna import LANGUAGES, build_system_prompt
+    campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
+    for language in LANGUAGES:
+        prompt = build_system_prompt({**campaign, "language": language}, "Kavya", True)
+        for rule in ("## How to sell", "Open with a hook", "Sell the result, not the features",
+                     "Never invent urgency", "agree with the feeling, then reframe", "Close confidently with an easy choice",
+                     "try once more with a smaller step", "never pushy or desperate", "say any example phrase in the call language",
+                     "after your one extra try"):
+            assert rule in prompt, (language, rule)
+        assert prompt.index("## How to sell") < prompt.index("## Call flow") < prompt.index("## About the business")

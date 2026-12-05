@@ -94,7 +94,11 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
   ones, and two example lines. Only the campaign language's guide is sent. The shared part is kept short on
   purpose (about 3-3.7 KB in all): short replies, one question at a time, complete sentences with no "...",
   fillers or deliberate hesitations (they made the voice choppy), listening and interruptions, the call flow and
-  the rules. The agent's replies are written by Google
+  the rules. A short **How to sell** section gives the pitch strategy: open with a hook (what the customer gains),
+  find their need with one question, sell the result not the features, use a real offer or deadline from the
+  details for "why now" (never invented), handle objections by agreeing then reframing with one benefit, close
+  with an easy choice ("Saturday or Sunday?"), and one softer retry before accepting a no. The agent's replies
+  are written by Google
   `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
   Bolna refuses it, `gemini-3.5-flash` is used (`FALLBACK_LLMS`). No OpenAI model is used.
 - **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an
