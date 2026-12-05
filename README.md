@@ -88,14 +88,13 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
 
 - Speech recognition: Deepgram for English (template), Sarvam `saaras:v3` for Indian languages, each with
   its default speech detection.
-- **Native speech, one guide per language** (`app/languages.py`): Indian English, everyday Hinglish ("आप"/"जी"),
-  Chennai pechu Tamil ("-ங்க"), Hyderabad Telugu ("అండి"/"గారు") and Bengaluru Kannada ("ಅವ್ರೇ"). Each has its own
-  local voice, when to use English instead of a formal native word, respect forms (no "sir/madam" in Indian
-  languages: the Tamil voice says "saar"), reactions, reassurance, bridges for interruptions, and three examples
-  (greeting, objection, closing; style only). Only the campaign language's guide is sent. The shared part of the
-  prompt, written once, covers sounding human (rhythm, emotions per moment, light natural imperfections, pauses
-  via commas and "..."), listening and interruptions, and the call flow; a prompt is about 5-6 KB. Hindi verbs
-  follow the agent's gender (बोल रहा/रही हूँ). The agent's replies are written by Google
+- **Native speech, one short guide per language** (`app/languages.py`): everyday Indian English, Hinglish
+  ("आप"/"जी", verbs that follow the agent's gender), Chennai Tamil ("-ங்க"), Hyderabad Telugu ("అండి"/"గారు")
+  and Bengaluru Kannada ("ಅವ್ರೇ"): spoken forms, the English words people really use instead of formal native
+  ones, and two example lines. Only the campaign language's guide is sent. The shared part is kept short on
+  purpose (about 3-3.7 KB in all): short replies, one question at a time, complete sentences with no "...",
+  fillers or deliberate hesitations (they made the voice choppy), listening and interruptions, the call flow and
+  the rules. The agent's replies are written by Google
   `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
   Bolna refuses it, `gemini-3.5-flash` is used (`FALLBACK_LLMS`). No OpenAI model is used.
 - **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an

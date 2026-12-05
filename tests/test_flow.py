@@ -602,8 +602,7 @@ def test_greeting_and_prompt_use_the_spoken_business_name():
                 "spoken_names": {"INTUVORA": "இன்டுவோரா", "Sabari": "சபரி"}}
     assert "இன்டுவோரா" in build_welcome_message(campaign) and "INTUVORA" not in build_welcome_message(campaign)
     prompt = build_system_prompt(campaign, "Kavya", True)
-    assert 'say INTUVORA as "இன்டுவோரா"' in prompt and "never" in prompt and "letter by letter" in prompt
-    assert "linking words" in prompt
+    assert 'Say INTUVORA as "இன்டுவோரா"' in prompt and "Never spell a" in prompt and "letter by letter" in prompt
     assert call_user_data(campaign, {"name": "Sabari"})["customer_name"] == "சபரி"
     assert call_user_data({**campaign, "spoken_names": {}}, {"name": "SABARI"})["customer_name"] == "Sabari"
 
