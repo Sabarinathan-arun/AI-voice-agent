@@ -70,10 +70,33 @@ Example lines (style only):
 }
 
 
+# One line per language for when the customer switches mid-call: the full guide is only sent for the campaign
+# language (to keep the prompt short), so the others get their essentials here.
+SWITCH_STYLE = {
+    "English": 'English: friendly, simple Indian English, "sir" or "ma\'am" now and then.',
+    "Hindi": 'Hindi: everyday Hinglish in Devanagari, "आप" and "जी", no "sir/madam"; your verbs "बोल <RAHA> हूँ", '
+             '"समझ <SAKTA> हूँ".',
+    "Tamil": 'Tamil: spoken Chennai Tamil in Tamil script ("இருக்கு", "பண்ணலாமா"), respect with "-ங்க", no "sir/madam".',
+    "Telugu": 'Telugu: spoken Hyderabad Telugu in Telugu script ("ఏంటి", "చేస్తారా"), "అండి" and "గారు", '
+              'no "sir/madam".',
+    "Kannada": 'Kannada: spoken Bengaluru Kannada in Kannada script ("ಆಗುತ್ತೆ", "ಮಾಡ್ತೀರಾ"), "ನೀವು" and "ಅವ್ರೇ", '
+               'no "sir/madam".',
+}
+
+
+def _fill(text: str, agent_name: str, business: str, female: bool) -> str:
+    return (text.replace("<NAME>", agent_name or business)
+                .replace("<BUSINESS>", business)
+                .replace("<RAHA>", "रही" if female else "रहा")
+                .replace("<SAKTA>", "सकती" if female else "सकता"))
+
+
+def switch_styles(language: str, female: bool = False) -> str:
+    """The essentials of every other language, for a mid-call switch."""
+    return "\n".join(f"- {_fill(style, '', '', female)}" for name, style in SWITCH_STYLE.items() if name != language)
+
+
 def language_guide(language: str, agent_name: str, business: str, female: bool = False) -> str:
     """The speaking guide for one call language, filled in for this campaign and agent."""
     guide = GUIDES.get(language, GUIDES["English"])  # a campaign saved in a language no longer offered
-    return (guide.replace("<NAME>", agent_name or business)
-                 .replace("<BUSINESS>", business)
-                 .replace("<RAHA>", "रही" if female else "रहा")
-                 .replace("<SAKTA>", "सकती" if female else "सकता"))
+    return _fill(guide, agent_name, business, female)

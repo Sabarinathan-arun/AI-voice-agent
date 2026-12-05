@@ -161,7 +161,7 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
                 "sarvam", "saaras:v3", "unknown")
             assert "multilingual" not in transcriber and "multilingual" not in synth
             assert "high_vad_sensitivity" not in transcriber
-            assert f"in {language}." in prompt and "Don't comment on the switch" in prompt
+            assert f"in {language}." in prompt and "## Changing language during the call" in prompt
             assert "switch_language" not in prompt
             assert language == "English" or "English letters" in prompt
             # Switching off: fixed language, Deepgram for English and Sarvam for Indian languages.
@@ -434,8 +434,8 @@ def test_each_language_gets_only_its_own_native_guide():
             assert "Example lines (style only):" in prompt
             assert "<NAME>" not in prompt and "<BUSINESS>" not in prompt and "Arjun" in prompt
             assert "Sri Solar" in prompt and "3kW rooftop" in prompt and "Book a visit" in prompt
-            assert ("continue in it, spoken the everyday way" in prompt) == switching
-            assert len(prompt.encode()) < 7000, (language, len(prompt.encode()))  # concise: cheap and clear
+            assert ("## Changing language during the call" in prompt) == switching
+            assert len(prompt.encode()) < 8000, (language, len(prompt.encode()))  # concise: cheap and clear
             # Nothing that makes the voice hesitate or the agent talk more.
             assert prompt.count("...") == 1  # only in the rule that forbids it
             for removed in ("Reactions:", "When they cut in", "Coming back", "imperfection", "linking words",
@@ -647,3 +647,80 @@ def test_refused_speed_keeps_the_cartesia_voice(settings):
                 "language": "Tamil"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[1]) == "agent-s"
     assert sent[0] == ("cartesia", 0.9) and sent[-1] == ("cartesia", None)  # same voice, normal speed
+
+
+SWITCH_MARKS = {"English": "simple Indian English", "Hindi": "everyday Hinglish in Devanagari",
+                "Tamil": "spoken Chennai Tamil in Tamil script", "Telugu": "spoken Hyderabad Telugu in Telugu script",
+                "Kannada": "spoken Bengaluru Kannada in Kannada script"}
+
+
+def test_switching_instructions_for_every_language_pair():
+    # Scenarios: English->Tamil, English->Hindi, Tamil->English, Hindi->Telugu, Kannada->English, and every other
+    # pair: whatever the call starts in, the agent knows when to switch and how to speak each other language.
+    from app.bolna import LANGUAGES, build_system_prompt
+    campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
+    for start in LANGUAGES:
+        prompt = build_system_prompt({**campaign, "language": start}, "Kavya", True, female=True)
+        section = prompt[prompt.index("## Changing language during the call"):prompt.index("## Your language")]
+        for rule in ("can change the language at any time", "Can you speak in Tamil?", "Hindi mein baat kijiye",
+                     "Telugu lo matladandi", "Kannadadalli maatadi", "switch to it straight away",
+                     "clearly start speaking another", "Don't switch for a single word", "if you're unsure, stay",
+                     "carry on from exactly where you were", "Don't greet, introduce yourself or restart",
+                     "Remember\n  everything already said", "until the customer changes it again",
+                     "same personality and sales\n  approach", "common English\n  words in English letters"):
+            assert rule in section, (start, rule)
+        for target, mark in SWITCH_MARKS.items():
+            assert (mark in section) == (target != start), (start, target)  # styles for the other four
+        if start != "Hindi":
+            assert "बोल रही हूँ" in section  # Kavya stays female after switching to Hindi
+    fixed = build_system_prompt({**campaign, "language": "Tamil"}, "Kavya", switch_languages=False)
+    assert "## Changing language" not in fixed  # LANGUAGE_SWITCHING=false: one language only
+
+
+def test_multilingual_config_sends_the_voice_for_every_language(settings):
+    from app.bolna import LANGUAGES, load_voices
+    kavya = load_voices(settings.voices_path)[1]
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Tamil"}
+    plain = build_agent_payload(settings.bolna_agent_template, campaign, None, kavya)
+    assert "multilingual_config" not in plain["agent_config"]["tasks"][0]["tools_config"]  # off by default
+    tools = build_agent_payload(settings.bolna_agent_template, campaign, None, kavya,
+                                multilingual=True)["agent_config"]["tasks"][0]["tools_config"]
+    ml = tools["multilingual_config"]
+    assert ml["enabled"] is True and ml["active_language"] == "ta" and set(ml["languages"]) == set(LANGUAGES.values())
+    for code, entry in ml["languages"].items():
+        assert entry["language"] == code
+        assert entry["transcriber"]["language"] == "unknown"  # keeps auto-detect hearing in every language
+        assert entry["synthesizer"]["provider"] == "cartesia"
+        assert entry["synthesizer"]["provider_config"]["voice_id"] == kavya["provider_config"]["voice_id"]
+        assert entry["synthesizer"]["provider_config"]["language"] == code  # the voice follows the language
+    fixed = build_agent_payload(settings.bolna_agent_template, campaign, None, kavya, auto_language=False,
+                                multilingual=True)["agent_config"]["tasks"][0]["tools_config"]
+    assert "multilingual_config" not in fixed
+
+
+def test_multilingual_config_is_dropped_if_bolna_refuses_it(settings, caplog):
+    import logging
+    from app.bolna import BolnaClient, load_voices
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"agent_config": {"tasks": [{"tools_config": {}}]}})
+        if request.url.path != "/v2/agent":
+            return httpx.Response(201, json={"id": "x"})
+        tools = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]
+        sent.append("multilingual_config" in tools)
+        if "multilingual_config" in tools:
+            return httpx.Response(400, json={"message": "Invalid multilingual config"})
+        return httpx.Response(200, json={"agent_id": "agent-m"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k", bolna_multilingual=True))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Hindi"}
+    with caplog.at_level(logging.INFO):
+        assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-m"
+    assert sent[0] is True and sent[-1] is False          # tried, refused, created without it
+    assert "Bolna refused the multilingual config" in caplog.text
+    assert "multilingual config: NOT saved" in caplog.text

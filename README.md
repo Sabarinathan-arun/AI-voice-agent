@@ -122,10 +122,15 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
 - **Call handling** (`app/bolna_agent_template.json`): voicemail detection off (it hung up on real people),
   no background "hmm"s, a customer's turn ends after a 0.5 s pause (English),
   hang up after 20 s of silence, calls up to 10 minutes.
-- **Language switching:** one Sarvam `saaras:v3` transcriber in auto-detect mode (language `unknown`)
-  recognises whichever language the customer speaks; after each reply Bolna points the Sarvam voice at that
-  language, and the AI answers in it. The call starts in the campaign's language. (Bolna's per-language
-  transcriber/voice pools are not used: with them the agent stopped hearing callers.)
+- **Language switching:** customers can change language at any point. One Sarvam `saaras:v3` transcriber in
+  auto-detect mode (language `unknown`) hears all five languages. The prompt's "Changing language during the call"
+  section tells the AI to switch at once when asked ("Hindi mein baat kijiye", "Telugu lo matladandi", ...) or when
+  the customer clearly keeps speaking another language (not for one word or mixed-in English), to carry on from the
+  same point without greeting again and keeping everything said, and gives the everyday style of each of the other
+  four languages (the campaign language keeps its full guide). `BOLNA_MULTILINGUAL=true` also sends Bolna's
+  `multilingual_config` (the agent's voice set to each language, every language keeping auto-detect hearing) so
+  Bolna points the voice at the new language after a switch; if Bolna refuses it the agent is created without it,
+  and the log says whether Bolna saved it.
 - `LANGUAGE_SWITCHING=false` (Render environment) turns switching off: each call stays in the campaign language.
 - After each call the server logs `call finished: ... agent_turns=N customer_turns=N hangup=...` (no names, numbers
   or transcript text); `customer_turns=0` means the agent heard nothing.

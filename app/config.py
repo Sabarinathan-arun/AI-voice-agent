@@ -52,6 +52,7 @@ class Settings:
     worker_interval_seconds: int
     results_retention_days: int
     language_switching: bool
+    bolna_multilingual: bool  # BOLNA_MULTILINGUAL=true: also send Bolna's multilingual_config (voice per language)
     anthropic_api_key: str
 
 
@@ -95,4 +96,5 @@ def load_settings() -> Settings:
         # Claude reads each answered call and fills Outcome, Call booked for and Key points (optional)
         anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", "").strip(),
         language_switching=os.environ.get("LANGUAGE_SWITCHING", "true").strip().lower() not in ("0", "false", "no", "off"),
+        bolna_multilingual=os.environ.get("BOLNA_MULTILINGUAL", "false").strip().lower() in ("1", "true", "yes", "on"),
     )

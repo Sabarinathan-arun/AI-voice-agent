@@ -19,7 +19,7 @@ import re
 import httpx
 
 from .config import Settings
-from .languages import language_guide
+from .languages import language_guide, switch_styles
 
 log = logging.getLogger(__name__)
 
@@ -124,8 +124,21 @@ def build_system_prompt(campaign: dict, agent_name: str = "", switch_languages: 
     business = campaign["business_name"]
     opened = (f'Your opening line has already been said for you: "{opening_line}" Continue from the customer\'s '
               "reply; don't greet, introduce yourself or ask for a good time again.\n") if opening_line else ""
-    switching = ("If the customer speaks or asks for another language (" + ", ".join(LANGUAGES) + "), continue in "
-                 "it, spoken the everyday way. Don't comment on the switch.\n") if switch_languages else ""
+    switching = f"""
+## Changing language during the call
+You speak {", ".join(LANGUAGES)} like a local. The customer can change the language at any time.
+- If they ask for a language ("Can you speak in Tamil?", "Hindi mein baat kijiye", "Telugu lo matladandi",
+  "Kannadadalli maatadi"), switch to it straight away, from your very next sentence.
+- If they clearly start speaking another of these languages (a full sentence, or they keep using it), switch to
+  it too. Don't switch for a single word or the usual English words people mix in; if you're unsure, stay in the
+  current language.
+- After switching, carry on from exactly where you were. Don't greet, introduce yourself or restart. Remember
+  everything already said: their name, needs, questions, objections and anything agreed.
+- Keep speaking the new language until the customer changes it again, with the same personality and sales
+  approach. Speak it the everyday way, with each language's own words in its script and the common English
+  words in English letters:
+{switch_styles(language, female)}
+""" if switch_languages else ""
     return f"""You are {agent_name or "a sales caller"}, calling {{{{customer_name}}}} for {business}. Speak like a friendly \
 local person on the phone, in {language}.
 {opened}{switching}
@@ -231,13 +244,14 @@ def transcriber_for(base: dict, language: str, region: bool = False) -> dict:
 
 
 def build_agent_payload(template_path: str, campaign: dict, webhook_url: str | None, voice: dict | None = None,
-                        region_codes: bool = False, auto_language: bool = True) -> dict:
+                        region_codes: bool = False, auto_language: bool = True, multilingual: bool = False) -> dict:
     """The Bolna agent for a campaign, starting in the campaign's language.
 
-    auto_language=True: one Sarvam transcriber detects the language the customer speaks (language "unknown"), Bolna
-    points the Sarvam voice at it after each reply, and the AI answers in it, so the call follows the customer.
-    (Bolna's per-language transcriber/voice pools stopped the agent hearing callers, so they are not used.)
-    auto_language=False: the call stays in the campaign language. region_codes: "ta-IN" instead of "ta"."""
+    auto_language=True: one Sarvam transcriber detects the language the customer speaks (language "unknown"), and
+    the prompt's "Changing language" section tells the AI when to switch and how to speak each language.
+    auto_language=False: the call stays in the campaign language. region_codes: "ta-IN" instead of "ta".
+    multilingual=True (with auto_language): also Bolna's multilingual_config, so after a switch Bolna points the
+    voice at the new language: the same voice for every call language, each keeping auto-detect hearing."""
     with open(template_path) as f:
         payload = copy.deepcopy(json.load(f))
     cfg = payload.setdefault("agent_config", {})
@@ -259,10 +273,26 @@ def build_agent_payload(template_path: str, campaign: dict, webhook_url: str | N
         if voice and tools.get("synthesizer") is not None:
             synth = tools["synthesizer"]
             synth["provider"], synth["provider_config"] = voice_for_language(voice, language, region_codes)
+        if multilingual and auto_language and voice and tools.get("synthesizer") is not None:
+            tools["multilingual_config"] = multilingual_config(tools["synthesizer"], voice, language, region_codes)
     payload.setdefault("agent_prompts", {}).setdefault("task_1", {})["system_prompt"] = build_system_prompt(
         campaign, (voice or {}).get("name", ""), switch_languages=auto_language,
         female=(voice or {}).get("gender") == "Female", opening_line=cfg["agent_welcome_message"])
     return payload
+
+
+def multilingual_config(base_synth: dict, voice: dict, language: str, region: bool = False) -> dict:
+    """Bolna's multilingual_config: one entry per call language with the agent's voice set to that language. Each
+    entry keeps the auto-detect transcriber: without it Bolna fixes hearing to the entry's language, which earlier
+    stopped the agent hearing callers."""
+    languages = {}
+    for name, code in LANGUAGES.items():
+        key = language_code(name, region)
+        provider, config = voice_for_language(voice, name, region)
+        languages[key] = {"language": key,
+                          "transcriber": {**INDIAN_TRANSCRIBER, "language": AUTO_DETECT},
+                          "synthesizer": {**copy.deepcopy(base_synth), "provider": provider, "provider_config": config}}
+    return {"enabled": True, "active_language": language_code(language, region), "languages": languages}
 
 
 def readable(name: str) -> str:
@@ -313,7 +343,7 @@ class BolnaClient:
     def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None) -> str:
         try:
             try:
-                data = self._create_agent(campaign, webhook_url, voice)
+                data = self._create_with_languages(campaign, webhook_url, voice)
             except BolnaError as exc:
                 # A refused speaking speed: keep the same voice at its normal speed before trying the backup voice.
                 if " 400: " not in str(exc) or "speed" not in (voice or {}).get("provider_config", {}):
@@ -322,7 +352,7 @@ class BolnaClient:
                             voice["provider_config"]["speed"], voice["provider_config"].get("voice"), exc)
                 voice = {**voice, "provider_config": {k: v for k, v in voice["provider_config"].items()
                                                       if k != "speed"}}
-                data = self._create_agent(campaign, webhook_url, voice)
+                data = self._create_with_languages(campaign, webhook_url, voice)
         except BolnaError as exc:
             # A refused voice (e.g. a Cartesia voice Bolna doesn't offer) falls back to the agent's backup voice
             # (voices.json "fallback"), so the campaign still starts.
@@ -333,7 +363,7 @@ class BolnaClient:
                         voice["provider_config"].get("voice"), voice["provider"],
                         backup["provider_config"].get("voice"), exc)
             voice = {**voice, "provider": backup["provider"], "provider_config": backup["provider_config"]}
-            data = self._create_agent(campaign, webhook_url, voice)
+            data = self._create_with_languages(campaign, webhook_url, voice)
         agent_id = data.get("agent_id") or data.get("id")
         if not agent_id:
             raise BolnaError(f"Bolna did not return an agent_id: {data}")
@@ -354,6 +384,12 @@ class BolnaClient:
         synth = ((tasks[0] or {}).get("tools_config") or {}).get("synthesizer") or {}
         config = synth.get("provider_config") or {}
         stored = config.get("voice_id") or config.get("voice")
+        tools = (tasks[0] or {}).get("tools_config") or {}
+        saved_ml = tools.get("multilingual_config") or (agent.get("agent_config") or agent).get("multilingual_config")
+        if self.settings.bolna_multilingual:
+            log.info("Bolna agent %s multilingual config: %s", agent_id,
+                     f"saved, languages={sorted((saved_ml or {}).get('languages') or {})}" if saved_ml
+                     else "NOT saved (Bolna ignored it)")
         (log.info if not wanted or stored == wanted else log.warning)(
             "Bolna agent %s voice: asked for %s, Bolna saved provider=%s voice_id=%s voice=%s model=%s speed=%s",
             agent_id, wanted, synth.get("provider"), config.get("voice_id"), config.get("voice"), config.get("model"),
@@ -377,13 +413,27 @@ class BolnaClient:
         log.info("Bolna extractions set up for agent %s: %s", agent_id, ", ".join(e["name"] for e in EXTRACTIONS))
         return True
 
-    def _create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None) -> dict:
+    def _create_with_languages(self, campaign: dict, webhook_url: str | None, voice: dict | None) -> dict:
+        """With BOLNA_MULTILINGUAL=true, first with Bolna's multilingual_config; if Bolna refuses it (400), without."""
+        if self.settings.bolna_multilingual and self.settings.language_switching:
+            try:
+                return self._create_agent(campaign, webhook_url, voice, multilingual=True)
+            except BolnaError as exc:
+                if " 400: " not in str(exc):
+                    raise
+                log.warning("Bolna refused the multilingual config; creating the agent without it: %s", exc)
+        return self._create_agent(campaign, webhook_url, voice)
+
+    def _create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None,
+                      multilingual: bool = False) -> dict:
         """Most capable first: language auto-detection with "ta" codes; if Bolna refuses (400), "ta-IN" codes, then
         a fixed-language agent; and if Bolna refuses the AI model, all of that again with the next of FALLBACK_LLMS.
         Other errors (auth, network, 5xx) are reported straight away."""
         attempts = [(True, False), (True, True), (False, False), (False, True)]
         if not self.settings.language_switching:  # LANGUAGE_SWITCHING=false
             attempts = [a for a in attempts if not a[0]]
+        if multilingual:  # a refusal goes back to _create_with_languages, which retries without it (switching kept)
+            attempts = [a for a in attempts if a[0]]
         llms = (None, *FALLBACK_LLMS)
         refused_providers = set()
         for index, llm_model in enumerate(llms):
@@ -391,13 +441,15 @@ class BolnaClient:
                 continue  # e.g. "Provider google is not enabled": skip its other models
             for auto_language, region in attempts:
                 payload = build_agent_payload(self.settings.bolna_agent_template, campaign, webhook_url, voice,
-                                              region_codes=region, auto_language=auto_language)
+                                              region_codes=region, auto_language=auto_language,
+                                              multilingual=multilingual and auto_language)
                 llm_config = payload["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
                 llm_config.update(llm_model or {})
                 model = llm_config["model"]
                 try:
                     data = self._request("POST", "/v2/agent", json=payload)
-                    log.info("Bolna agent created: model=%s, language switching=%s, language codes=%s", model,
+                    log.info("Bolna agent created: model=%s, multilingual config=%s, language switching=%s, "
+                             "language codes=%s", model, "sent" if multilingual and auto_language else "no",
                              "on (auto-detect)" if auto_language else
                              ("OFF (not accepted by Bolna)" if self.settings.language_switching
                               else "off (LANGUAGE_SWITCHING=false)"),
