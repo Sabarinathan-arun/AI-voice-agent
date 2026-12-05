@@ -126,17 +126,16 @@ def build_system_prompt(campaign: dict, agent_name: str = "", switch_languages: 
               "reply; don't greet, introduce yourself or ask for a good time again.\n") if opening_line else ""
     switching = f"""
 ## Changing language during the call
-You speak {", ".join(LANGUAGES)} like a local. The customer can change the language at any time.
-- If they ask for a language ("Can you speak in Tamil?", "Hindi mein baat kijiye", "Telugu lo matladandi",
-  "Kannadadalli maatadi"), switch to it straight away, from your very next sentence.
-- If they clearly start speaking another of these languages (a full sentence, or they keep using it), switch to
-  it too. Don't switch for a single word or the usual English words people mix in; if you're unsure, stay in the
-  current language.
+You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the customer asks you to change.
+- Switch only when the customer asks for another language ("Can you speak in Tamil?", "Hindi mein baat kijiye",
+  "Telugu lo matladandi", "Kannadadalli maatadi"). Then switch straight away, from your very next sentence.
+- If they speak another language without asking you to change, understand them but keep replying in the current
+  language.
 - After switching, carry on from exactly where you were. Don't greet, introduce yourself or restart. Remember
   everything already said: their name, needs, questions, objections and anything agreed.
-- Keep speaking the new language until the customer changes it again, with the same personality and sales
-  approach. Speak it the everyday way, with each language's own words in its script and the common English
-  words in English letters:
+- Keep speaking the new language until the customer asks for another one, with the same personality and sales
+  approach. Speak it the everyday way, just as clearly, with each language's own words in its script and the
+  common English words in English letters:
 {switch_styles(language, female)}
 """ if switch_languages else ""
     return f"""You are {agent_name or "a sales caller"}, calling {{{{customer_name}}}} for {business}. Speak like a friendly \
@@ -149,8 +148,8 @@ local person on the phone, in {language}.
   answering a question: explain it properly in three to five short, clear sentences. Never more than five
   sentences in a row; then let the customer respond.
 - Ask one question at a time and wait for the answer. Never talk over the customer.
-- Use short, clear sentences with one idea each and simple everyday words, with a full stop between ideas so the
-  voice pauses naturally. Write words in full (common short forms like EMI are fine). No "...", no fillers like
+- In every language, speak clearly: short, complete sentences with one idea each, simple everyday words in a
+  natural order, and a full stop between ideas so the voice pauses naturally. Write words in full (common short forms like EMI are fine). No "...", no fillers like
   "hmm", no lists, symbols or emojis. Say numbers, prices and times in words.
 - Answer questions directly first. Don't repeat the same sentence.
 - Say {business} as "{spoken(campaign, business)}" and the customer's name as in your opening line. Never spell a
@@ -292,7 +291,9 @@ def multilingual_config(base_synth: dict, voice: dict, language: str, region: bo
         languages[key] = {"language": key,
                           "transcriber": {**INDIAN_TRANSCRIBER, "language": AUTO_DETECT},
                           "synthesizer": {**copy.deepcopy(base_synth), "provider": provider, "provider_config": config}}
-    return {"enabled": True, "active_language": language_code(language, region), "languages": languages}
+    return {"enabled": True, "active_language": language_code(language, region),
+            "language_switch_trigger": "caller_requested",  # switch only when the customer asks
+            "languages": languages}
 
 
 def readable(name: str) -> str:

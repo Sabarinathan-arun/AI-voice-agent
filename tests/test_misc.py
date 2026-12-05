@@ -662,13 +662,15 @@ def test_switching_instructions_for_every_language_pair():
     for start in LANGUAGES:
         prompt = build_system_prompt({**campaign, "language": start}, "Kavya", True, female=True)
         section = prompt[prompt.index("## Changing language during the call"):prompt.index("## Your language")]
-        for rule in ("can change the language at any time", "Can you speak in Tamil?", "Hindi mein baat kijiye",
-                     "Telugu lo matladandi", "Kannadadalli maatadi", "switch to it straight away",
-                     "clearly start speaking another", "Don't switch for a single word", "if you're unsure, stay",
+        for rule in (f"Stay in {start} unless the customer asks you to change", "Switch only when the customer asks",
+                     "Can you speak in Tamil?", "Hindi mein baat kijiye", "Telugu lo matladandi",
+                     "Kannadadalli maatadi", "switch straight away",
+                     "without asking you to change, understand them but keep replying in the current",
                      "carry on from exactly where you were", "Don't greet, introduce yourself or restart",
-                     "Remember\n  everything already said", "until the customer changes it again",
-                     "same personality and sales\n  approach", "common English\n  words in English letters"):
-            assert rule in section, (start, rule)
+                     "Remember\n  everything already said", "until the customer asks for another one",
+                     "same personality and sales\n  approach", "just as clearly", "common English words in English letters"):
+            assert rule in section.replace("\n  ", " ") or rule in section, (start, rule)
+        assert "clearly start speaking another" not in section  # no automatic switching any more
         for target, mark in SWITCH_MARKS.items():
             assert (mark in section) == (target != start), (start, target)  # styles for the other four
         if start != "Hindi":
@@ -688,6 +690,7 @@ def test_multilingual_config_sends_the_voice_for_every_language(settings):
                                 multilingual=True)["agent_config"]["tasks"][0]["tools_config"]
     ml = tools["multilingual_config"]
     assert ml["enabled"] is True and ml["active_language"] == "ta" and set(ml["languages"]) == set(LANGUAGES.values())
+    assert ml["language_switch_trigger"] == "caller_requested"  # Bolna switches only when the customer asks
     for code, entry in ml["languages"].items():
         assert entry["language"] == code
         assert entry["transcriber"]["language"] == "unknown"  # keeps auto-detect hearing in every language
