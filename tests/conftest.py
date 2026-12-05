@@ -21,7 +21,12 @@ class FakeBolna:
     def delete_agent(self, agent_id):
         self.deleted.append(agent_id)
 
+    balance_low = False  # set True to make Bolna refuse calls for lack of balance
+
     def start_call(self, agent_id, phone, user_data):
+        if self.balance_low:
+            from app.bolna import BolnaError
+            raise BolnaError('Bolna POST /call returned 402: {"message": "Insufficient balance"}')
         execution_id = f"exec-{len(self.calls)}"
         self.calls.append((agent_id, phone, user_data))
         self.executions[execution_id] = {"id": execution_id, "status": "ringing"}

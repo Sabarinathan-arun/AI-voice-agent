@@ -98,6 +98,11 @@ the campaign still starts; the server log says so, and `voice: asked for ..., Bo
   follow the agent's gender (बोल रहा/रही हूँ). The agent's replies are written by Google
   `gemini-3.5-flash-lite` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
   Bolna refuses it, `gemini-3.5-flash` is used (`FALLBACK_LLMS`). No OpenAI model is used.
+- **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an
+  `insufficient_balance` / `provider_account_balance` termination, or a balance error from the call API), the lead
+  goes back to the queue uncharged, calling pauses for every campaign, and the campaign page says calls will resume
+  automatically. Calls are retried every 5 minutes and resume on their own once Bolna is topped up. Render's log
+  shows `BOLNA BALANCE LOW` when it happens; turn on Bolna's low-balance alerts too.
 - **Pronunciation of names:** when a campaign starts, Claude (`ANTHROPIC_API_KEY`) rewrites the lead names and the
   business name once in the call language's script as they're said (Sabari -> சபரி), so the voice doesn't read
   English-letter names with that language's sounds ("saabaarii") or spell brand names out. Stored on the campaign

@@ -17,6 +17,12 @@ PURGE_EVERY = timedelta(hours=1)
 # Bolna fills Outcome / Call booked for / Key points in a follow-up task after the call, so an answered call's
 # execution is re-read for this long until its extracted_data appears.
 EXTRACTION_WAIT = timedelta(minutes=10)
+# When Bolna can't place calls for lack of balance (ours or its phone provider's), calling pauses for every
+# campaign and is tried again after this long; leads wait instead of failing, and resume once Bolna is topped up.
+PROVIDER_RETRY = timedelta(minutes=5)
+BALANCE_PROBLEM = re.compile(r"balance|insufficient|credit|wallet|recharge|top.?up|payment required| 402: ",
+                             re.IGNORECASE)
+BALANCE_TERMINATIONS = {"insufficient_balance", "provider_account_balance"}
 
 NOT_REACHED = {"no-answer": "no_answer", "busy": "busy", "failed": "failed", "error": "failed",
                "canceled": "cancelled", "cancelled": "cancelled", "stopped": "cancelled",
@@ -238,6 +244,7 @@ class CampaignWorker:
         self._thread: threading.Thread | None = None
         self._tick_lock = threading.Lock()
         self._last_purge: datetime | None = None
+        self._provider_paused_until: datetime | None = None  # Bolna balance low: no new calls before then
         self._awaiting_extraction: dict[int, tuple[str, datetime]] = {}  # lead id -> (execution id, give-up time)
 
     # --- lifecycle -------------------------------------------------------------
@@ -305,6 +312,12 @@ class CampaignWorker:
             if low != campaign.get("low_balance"):
                 self.store.update_campaign(campaign["id"], low_balance=low)
             free = 0 if low else self.settings.max_concurrent_calls - len(in_flight)
+            paused = self._provider_paused_until is not None and now < self._provider_paused_until
+            if paused:
+                free = 0
+                if not campaign.get("provider_paused"):
+                    self.store.update_campaign(campaign["id"], provider_paused=True)
+                    campaign["provider_paused"] = True
             if free > 0:
                 for lead in self.store.leads_with_status(campaign["id"], ("pending",), limit=free):
                     self.dial(campaign, lead, now)
@@ -323,10 +336,32 @@ class CampaignWorker:
                 campaign["bolna_agent_id"], lead["phone"], call_user_data(campaign, lead)
             )
         except BolnaError as exc:
+            if BALANCE_PROBLEM.search(str(exc)):
+                self.pause_for_balance(campaign, lead, now, str(exc))
+                return
             log.warning("call to lead %s failed: %s", lead["id"], exc)
             self.store.update_lead(lead["id"], status="failed", outcome="failed", error=str(exc)[:500])
             return
         self.store.update_lead(lead["id"], status="queued", execution_id=execution_id)
+        self._provider_paused_until = None  # Bolna is placing calls again
+        if campaign.get("provider_paused"):
+            self.store.update_campaign(campaign["id"], provider_paused=False)
+            campaign["provider_paused"] = False
+            log.info("calls resumed for campaign %s", campaign["id"])
+
+    def pause_for_balance(self, campaign: dict, lead: dict, now: datetime, reason: str) -> None:
+        """Bolna couldn't place a call for lack of balance: put the lead back in the queue (it isn't charged and
+        isn't marked failed) and pause new calls for every campaign; they're retried after PROVIDER_RETRY."""
+        self.store.update_lead(lead["id"], status="pending", called_at=None, execution_id=None, error=None,
+                               outcome=None)
+        first = self._provider_paused_until is None or now >= self._provider_paused_until
+        self._provider_paused_until = now + PROVIDER_RETRY
+        if not campaign.get("provider_paused"):
+            self.store.update_campaign(campaign["id"], provider_paused=True)
+            campaign["provider_paused"] = True
+        if first:
+            log.error("BOLNA BALANCE LOW: calls paused for all campaigns; top up Bolna and they resume "
+                      "automatically (next try in %d min): %s", PROVIDER_RETRY.seconds // 60, reason[:300])
 
     def refresh_lead(self, lead: dict, now: datetime) -> None:
         if lead.get("execution_id"):
@@ -342,6 +377,13 @@ class CampaignWorker:
                                     error="No final call status received from Bolna")
 
     def apply_execution(self, lead: dict, execution: dict) -> None:
+        status = str(execution.get("status") or "").lower()
+        termination = str(execution.get("termination_reason") or
+                          (execution.get("telephony_data") or {}).get("termination_reason") or "").lower()
+        if (status == "balance-low" or termination in BALANCE_TERMINATIONS) and not lead.get("billed"):
+            campaign = self.store.get_campaign(lead["campaign_id"]) or {"id": lead["campaign_id"]}
+            self.pause_for_balance(campaign, lead, utcnow(), f"status={status} termination={termination}")
+            return
         fields = {k: v for k, v in parse_execution(execution).items() if v is not None}
         if lead.get("ai_read"):  # Claude's reading of this call stands; later Bolna updates don't redo it
             for key in ("callback_time", "key_points", "outcome"):

@@ -630,3 +630,41 @@ def test_claude_marks_answering_machines_as_voicemail_not_interested(settings, b
         app.state.worker.tick()
         lead = client.get(f"/api/campaigns/{cid}").json()["leads"][0]
     assert lead["outcome"] == "voicemail" and not lead["callback_time"]
+
+
+def test_bolna_low_balance_pauses_calls_without_losing_leads(client, bolna, payments, caplog):
+    import logging
+    from app.worker import PROVIDER_RETRY
+    signup(client)
+    top_up(client, payments)
+    cid = ready_campaign(client)                                         # three leads
+    bolna.balance_low = True
+    client.post(f"/api/campaigns/{cid}/start")
+    now = utcnow()
+    with caplog.at_level(logging.ERROR):
+        client.worker.tick(now)
+    data = client.get(f"/api/campaigns/{cid}").json()
+    assert [l["status"] for l in data["leads"]] == ["pending"] * 3       # waiting, not failed
+    assert data["campaign"]["provider_paused"] is True and data["campaign"]["status"] == "running"
+    assert "BOLNA BALANCE LOW" in caplog.text
+    assert data["balance_paise"] == 50000                                # nothing charged
+
+    bolna.balance_low = False                                            # Bolna topped up
+    client.worker.tick(now + timedelta(minutes=1))                       # still within the pause
+    assert bolna.calls == []
+    client.worker.tick(now + PROVIDER_RETRY + timedelta(seconds=1))      # retried automatically
+    data = client.get(f"/api/campaigns/{cid}").json()
+    assert len(bolna.calls) == 2 and data["campaign"]["provider_paused"] is False
+
+
+def test_balance_low_reported_after_dialling_puts_the_lead_back(client, bolna, payments):
+    signup(client)
+    top_up(client, payments)
+    cid = ready_campaign(client, b"name,phone\nAsha,9876543210\n")
+    client.post(f"/api/campaigns/{cid}/start")
+    client.worker.tick()
+    bolna.executions["exec-0"] = {"id": "exec-0", "status": "balance-low"}
+    client.worker.tick()
+    data = client.get(f"/api/campaigns/{cid}").json()
+    assert data["leads"][0]["status"] == "pending" and not data["leads"][0].get("outcome")
+    assert data["campaign"]["provider_paused"] is True and data["campaign"]["status"] == "running"

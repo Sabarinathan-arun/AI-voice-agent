@@ -26,6 +26,7 @@ NEW_CAMPAIGN = {
     "detail_fields": [],      # extra Excel columns: [{"key": "city", "label": "City"}, ...]
     "bolna_agent_id": None,
     "low_balance": False,     # calling paused until the wallet is topped up
+    "provider_paused": False, # calling paused because the calling service (Bolna) is out of balance
     "started_at": None,
 }
 NEW_LEAD = {
