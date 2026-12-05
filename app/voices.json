@@ -8,7 +8,8 @@
     "provider_config": {
       "voice": "Rohan",
       "voice_id": "4877b818-c7fe-4c89-b1cf-eadf8e23da72",
-      "model": "sonic-3"
+      "model": "sonic-3",
+      "speed": 0.9
     },
     "fallback": {
       "provider": "sarvam",
@@ -16,7 +17,7 @@
         "voice": "Shubh",
         "voice_id": "shubh",
         "model": "bulbul:v3",
-        "speed": 1
+        "speed": 0.9
       }
     },
     "sample_url": ""
@@ -30,7 +31,8 @@
     "provider_config": {
       "voice": "Kavitha",
       "voice_id": "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff",
-      "model": "sonic-3"
+      "model": "sonic-3",
+      "speed": 0.9
     },
     "fallback": {
       "provider": "sarvam",
@@ -38,7 +40,7 @@
         "voice": "Ritu",
         "voice_id": "ritu",
         "model": "bulbul:v3",
-        "speed": 1
+        "speed": 0.9
       }
     },
     "sample_url": ""
