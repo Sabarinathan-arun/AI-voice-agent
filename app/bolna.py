@@ -42,7 +42,7 @@ AUTO_DETECT = "unknown"
 DEFAULT_GREETINGS = {
     "English": "Hi {customer_name}, this is {agent} from {business_name}. Got two minutes?",
     "Hindi": "नमस्ते {customer_name} जी, मैं {business_name} से {agent} बोल {rahi} हूँ। दो मिनट बात कर सकते हैं?",
-    "Tamil": "வணக்கம் {customer_name}, நான் {business_name}-ல இருந்து {agent} பேசுறேன். ஒரு ரெண்டு நிமிஷம் பேசலாமா?",
+    "Tamil": "வணக்கம் {customer_name}, நான் {business_name} ல இருந்து {agent} பேசுறேன். ஒரு ரெண்டு நிமிஷம் பேசலாமா?",
     "Telugu": "నమస్తే {customer_name} గారు, నేను {business_name} నుంచి {agent} మాట్లాడుతున్నాను. ఒక రెండు నిమిషాలు మాట్లాడొచ్చా?",
     "Kannada": "ನಮಸ್ಕಾರ {customer_name}, ನಾನು {business_name} ಇಂದ {agent} ಮಾತಾಡ್ತಿದೀನಿ. ಒಂದು ಎರಡು ನಿಮಿಷ ಮಾತಾಡಬಹುದಾ?",
 }
@@ -138,6 +138,8 @@ You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the cus
   common English words in English letters:
 {switch_styles(language, female)}
 """ if switch_languages else ""
+    spoken_business = spoken(campaign, business)
+    say_business = f'Say {business} as "{spoken_business}". ' if spoken_business != business else ""
     return f"""You are {agent_name or "a sales caller"}, calling {{{{customer_name}}}} for {business}. Speak like a friendly \
 local person on the phone, in {language}.
 {opened}{switching}
@@ -152,8 +154,8 @@ local person on the phone, in {language}.
   natural order, and a full stop between ideas so the voice pauses naturally. Write words in full (common short forms like EMI are fine). No "...", no fillers like
   "hmm", no lists, symbols or emojis. Say numbers, prices and times in words.
 - Answer questions directly first. Don't repeat the same sentence.
-- Say {business} as "{spoken(campaign, business)}" and the customer's name as in your opening line. Never spell a
-  name letter by letter. If a native word is hard to say, use the common English word.
+- {say_business}Say the customer's name as in your opening line. Never spell a name letter by
+  letter. If a native word is hard to say, use the common English word.
 
 ## Listening
 - The customer's words come through speech-to-text and may be slightly wrong; go by the most likely meaning. If

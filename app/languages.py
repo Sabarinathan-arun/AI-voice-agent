@@ -17,7 +17,7 @@ Example lines (style only):
 - Explaining: "Simply put, it does this work for you automatically. So you save time, and you don't have to worry
   about it. Does that make sense?"
 - "I understand, it's a big decision. Can I quickly tell you what's included?"
-- "Great, so our team will come on Saturday at eleven. Thank you, have a nice day!\"""",
+- "Great, so our team will come at the time you said. Thank you, have a nice day!\"""",
 
     "Hindi": """## Your language: everyday spoken Hindi (Hinglish)
 - Everyday Hindi as people speak in Delhi or Mumbai, not shuddh or news-reader Hindi.
@@ -30,7 +30,7 @@ Example lines (style only):
 - Explaining: "सीधी बात कहूँ तो, ये आपका ये काम खुद कर देता है। मतलब आपका time बचता है, और tension भी नहीं रहती।
   समझ में आया जी?"
 - "जी, समझ <SAKTA> हूँ। एक बार details सुन लीजिए, फिर आप decide कीजिए।"
-- "ठीक है जी, तो शनिवार ग्यारह बजे हमारी team आ जाएगी। Thank you!\"""",
+- "ठीक है जी, तो आपके बताए समय पर हमारी team आ जाएगी। Thank you!\"""",
 
     "Tamil": """## Your language: everyday spoken Tamil (Chennai style)
 - Spoken Tamil, never written or literary Tamil: "இருக்கு" not "இருக்கிறது", "பண்ணலாமா", "சொல்லுங்க".
@@ -39,10 +39,10 @@ Example lines (style only):
 - Respect with "-ங்க" (சொல்லுங்க, சரிங்க). No "sir/madam".
 - Tamil words in Tamil script, English words in English letters ("offer", not "ஆஃபர்").
 Example lines (style only):
-- Explaining: "Simple-ஆ சொல்லணும்னா, இந்த வேலைய இது உங்களுக்காக தானாவே பண்ணிடும். அதனால உங்களுக்கு time-உம்
-  மிச்சம், tension-உம் இல்ல. புரியுதுங்களா?"
+- Explaining: "சுருக்கமா சொல்லணும்னா, இந்த வேலைய இது உங்களுக்காக தானாவே பண்ணிடும். அதனால உங்களுக்கு time
+  மிச்சமாகும், tension இருக்காது. புரியுதுங்களா?"
 - "புரியுதுங்க. ஒரு தடவை details கேட்டுட்டு அப்புறம் decide பண்ணுங்க."
-- "சரிங்க, சனிக்கிழமை பதினொரு மணிக்கு எங்க ஆள் வருவாங்க. ரொம்ப நன்றிங்க!\"""",
+- "சரிங்க, நீங்க சொன்ன நேரத்துக்கு எங்க team வருவாங்க. ரொம்ப நன்றிங்க!\"""",
 
     "Telugu": """## Your language: everyday spoken Telugu (Hyderabad style)
 - Spoken Telugu, never bookish: "ఏంటి" not "ఏమిటి", "వస్తారు", "చేస్తారా".
@@ -54,7 +54,7 @@ Example lines (style only):
 - Explaining: "Simple గా చెప్పాలంటే, ఈ పని ఇది మీ కోసం దానంతట అదే చేస్తుంది. దాంతో మీకు time save అవుతుంది,
   tension ఉండదు. అర్థమైందా అండి?"
 - "అర్థమైందండి. ఒకసారి details వినండి, తర్వాత మీరే decide చేయండి."
-- "సరేనండి, శనివారం పదకొండు గంటలకు మా వాళ్ళు వస్తారు. చాలా thanks అండి!\"""",
+- "సరేనండి, మీరు చెప్పిన సమయానికి మా వాళ్ళు వస్తారు. చాలా thanks అండి!\"""",
 
     "Kannada": """## Your language: everyday spoken Kannada (Bengaluru style)
 - Spoken Kannada, never written: "ಆಗುತ್ತೆ" not "ಆಗುತ್ತದೆ", "ಮಾಡ್ತೀರಾ", "ಬರ್ತಾರೆ".
@@ -66,7 +66,7 @@ Example lines (style only):
 - Explaining: "Simple ಆಗಿ ಹೇಳ್ಬೇಕಂದ್ರೆ, ಈ ಕೆಲಸನ ಇದು ನಿಮಗೋಸ್ಕರ ತಾನಾಗೇ ಮಾಡುತ್ತೆ. ಅದರಿಂದ ನಿಮಗೆ time ಉಳಿಯುತ್ತೆ,
   tension ಇರಲ್ಲ. ಅರ್ಥ ಆಯ್ತಾ?"
 - "ಅರ್ಥ ಆಗುತ್ತೆ. ಒಂದ್ಸಲ details ಕೇಳಿ, ಆಮೇಲೆ ನೀವೇ decide ಮಾಡಿ."
-- "ಸರಿ, ಶನಿವಾರ ಹನ್ನೊಂದು ಗಂಟೆಗೆ ನಮ್ಮವರು ಬರ್ತಾರೆ. ತುಂಬಾ thanks!\"""",
+- "ಸರಿ, ನೀವು ಹೇಳಿದ ಸಮಯಕ್ಕೆ ನಮ್ಮವರು ಬರ್ತಾರೆ. ತುಂಬಾ thanks!\"""",
 }
 
 
