@@ -154,7 +154,7 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
         for language, code in LANGUAGES.items():
             synth, transcriber, prompt = tools(language, voice_id)
             assert synth["provider"] == "cartesia" and synth["provider_config"] == {
-                "voice": name, "voice_id": cartesia_id, "model": "sonic-3", "speed": 0.9, "language": code}
+                "voice": name, "voice_id": cartesia_id, "model": "sonic-3.5", "speed": 0.9, "language": code}
             # Language switching: one Sarvam transcriber that detects the customer's language; the voice starts in
             # the campaign language (Bolna moves it to the detected one after each reply). No per-language pools.
             assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == (

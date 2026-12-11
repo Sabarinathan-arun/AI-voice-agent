@@ -76,7 +76,7 @@ Restore: `gpg -d intuvora-DATE.sql.gz.gpg | gunzip | psql "$DATABASE_URL"`.
 ### AI agents
 
 Customers choose between two agents in `app/voices.json`; the campaign's calls use the chosen one. Same settings
-and sales script, different voice. Both use **Cartesia Sonic 3** voices, which speak all five call languages:
+and sales script, different voice. Both use **Cartesia Sonic 3.5** voices, which speak all five call languages:
 
 | Agent | Voice |
 |---|---|
