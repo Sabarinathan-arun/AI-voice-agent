@@ -52,8 +52,8 @@ STILL_THERE = {
     "te": "హలో, వినిపిస్తుందా?", "kn": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?",
 }
 # Used if the Bolna account doesn't offer the template's AI model (Gemini).
-# If Bolna refuses the template's model (gemini-3.5-flash-lite), Gemini 3.5 Flash is used instead.
-FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash"},)
+# If Bolna refuses the template's model (gemini-3.5-flash), Gemini 3.5 Flash-Lite is used instead.
+FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash-lite"},)
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
