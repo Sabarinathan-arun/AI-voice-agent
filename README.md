@@ -80,7 +80,7 @@ and sales script, different voice. Both use **Cartesia Sonic 3** voices, which s
 
 | Agent | Voice |
 |---|---|
-| **Arjun** (male) | Cartesia Imran (`bdab08ad-4137-4548-b9db-6142854c7525`) |
+| **Arjun** (male) | Cartesia Rohan (`4877b818-c7fe-4c89-b1cf-eadf8e23da72`) |
 | **Kavya** (female) | Cartesia Kavitha (`01d7796d-ac10-4ea3-8df0-3cc04f2d25ff`) |
 
 There are no backup voices: if Bolna refuses an agent's voice, the campaign doesn't start and shows Bolna's

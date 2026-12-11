@@ -6,8 +6,8 @@
     "description": "Warm, confident and casual",
     "provider": "cartesia",
     "provider_config": {
-      "voice": "Imran",
-      "voice_id": "bdab08ad-4137-4548-b9db-6142854c7525",
+      "voice": "Rohan",
+      "voice_id": "4877b818-c7fe-4c89-b1cf-eadf8e23da72",
       "model": "sonic-3",
       "speed": 0.9
     },

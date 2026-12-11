@@ -147,8 +147,8 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
         return t["synthesizer"], t["transcriber"], payload["agent_prompts"]["task_1"]["system_prompt"]
 
     # One male and one female Sarvam voice, each speaking every call language; the customer's choice decides.
-    # Cartesia Sonic 3 voices (Imran for Arjun, Kavitha for Kavya), each speaking every call language.
-    cartesia = {"arjun": ("Imran", "bdab08ad-4137-4548-b9db-6142854c7525"),
+    # Cartesia Sonic 3 voices (Rohan for Arjun, Kavitha for Kavya), each speaking every call language.
+    cartesia = {"arjun": ("Rohan", "4877b818-c7fe-4c89-b1cf-eadf8e23da72"),
                 "kavya": ("Kavitha", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")}
     for voice_id, (name, cartesia_id) in cartesia.items():
         for language, code in LANGUAGES.items():
@@ -579,7 +579,7 @@ def test_flash_lite_falls_back_to_gemini_flash(settings):
 
 
 def test_refused_voice_is_reported_never_swapped(settings):
-    # No backup voices: Arjun is always Cartesia Imran, Kavya always Cartesia Kavitha. If Bolna refuses the voice,
+    # No backup voices: Arjun is always Cartesia Rohan, Kavya always Cartesia Kavitha. If Bolna refuses the voice,
     # the campaign doesn't start and shows Bolna's reason, instead of calling with a different voice.
     from app.bolna import BolnaClient, BolnaError, load_voices
     sent = []
@@ -594,11 +594,11 @@ def test_refused_voice_is_reported_never_swapped(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     arjun = load_voices(settings.voices_path)[0]
-    assert "fallback" not in arjun and arjun["provider_config"]["voice"] == "Imran"
+    assert "fallback" not in arjun and arjun["provider_config"]["voice"] == "Rohan"
     with pytest.raises(BolnaError, match="Invalid voice_id"):
         client.create_agent(campaign, None, arjun)
     assert {provider for provider, _ in sent} == {"cartesia"}
-    assert {voice for _, voice in sent} == {"bdab08ad-4137-4548-b9db-6142854c7525"}  # never Sarvam Shubh
+    assert {voice for _, voice in sent} == {"4877b818-c7fe-4c89-b1cf-eadf8e23da72"}  # never Sarvam Shubh
 
 
 def test_every_language_gets_the_sales_strategy():
