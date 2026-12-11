@@ -241,7 +241,7 @@ def test_no_openai_fallback_when_google_is_not_enabled(settings):
 def test_template_ai_model(settings):
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
-    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.5-flash")
+    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.6-flash")
 
 
 def test_opening_line_and_check_in_are_in_the_call_language(settings):
@@ -565,8 +565,8 @@ def test_flash_falls_back_to_gemini_flash_lite(settings):
             return httpx.Response(201, json={"id": "x"})
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append(llm["model"])
-        if llm["model"] == "gemini-3.5-flash":
-            return httpx.Response(400, json={"message": "Model gemini-3.5-flash is not supported"})
+        if llm["model"] == "gemini-3.6-flash":
+            return httpx.Response(400, json={"message": "Model gemini-3.6-flash is not supported"})
         return httpx.Response(200, json={"agent_id": "agent-3"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
@@ -574,7 +574,7 @@ def test_flash_falls_back_to_gemini_flash_lite(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-3"
-    assert models[0] == "gemini-3.5-flash" and models[-1] == "gemini-3.5-flash-lite"  # Flash, then Flash-Lite
+    assert models[0] == "gemini-3.6-flash" and models[-1] == "gemini-3.5-flash-lite"  # Flash, then Flash-Lite
     assert all(m.startswith("gemini") for m in models)
 
 
