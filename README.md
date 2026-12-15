@@ -21,7 +21,7 @@ Without `DATABASE_URL` a local SQLite file is used (development and tests).
 | 3. Business details | Business, offer, sales instructions, opening line, language and AI agent (Arjun or Kavya). Pre-filled from the last campaign, with a "Clear form" option. | `PUT /api/campaigns/{id}/setup` |
 | 4. Upload leads | `.xlsx` or `.csv` with name and phone columns. Every other column (city, product…) is passed to the AI for that lead. | `app/leads.py` |
 | 5. AI calling | Creates a Bolna agent from the campaign (script, welcome message, language) with the chosen agent's voice, calls up to `MAX_CONCURRENT_CALLS` leads at a time, and deletes the agent when done. | `app/bolna.py`, `app/worker.py` |
-| 6. Billing | Each answered call is charged per second at `PRICE_PER_MINUTE_PAISE` (₹10/min by default). Unanswered calls are free. Below `LOW_BALANCE_PAISE` (₹20) a campaign can't start and the next lead isn't called; calling resumes automatically after a top-up. Calls already running finish normally. | `app/worker.py` |
+| 6. Billing | Each answered call is charged per second at `PRICE_PER_MINUTE_PAISE` (₹5/min by default). Unanswered calls are free. Below `LOW_BALANCE_PAISE` (₹20) a campaign can't start and the next lead isn't called; calling resumes automatically after a top-up. Calls already running finish normally. | `app/worker.py` |
 | 7. Report | Excel with a **Summary** sheet (every campaign detail, outcome breakdown, talk time, cost), a formatted **Results** sheet and a **Transcripts** sheet. | `app/export.py` |
 
 ## Setup
@@ -43,7 +43,7 @@ first; Razorpay's redirect back to `localhost` works from your own browser.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `PRICE_PER_MINUTE_PAISE` | `1000` | ₹10 per minute of answered calls, billed per second |
+| `PRICE_PER_MINUTE_PAISE` | `500` | ₹5 per minute of answered calls, billed per second |
 | `MIN_TOPUP_PAISE` | `10000` | Smallest top-up, ₹100 |
 | `LOW_BALANCE_PAISE` | `2000` | Below ₹20: can't start, next lead not called |
 | `RESULTS_RETENTION_DAYS` | `7` | Days after a campaign finishes before its leads and results are deleted |
