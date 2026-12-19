@@ -51,9 +51,9 @@ STILL_THERE = {
     "en": "Hello, can you hear me?", "hi": "हेलो, आवाज़ आ रही है?", "ta": "ஹலோ, கேக்குதா?",
     "te": "హలో, వినిపిస్తుందా?", "kn": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?",
 }
-# Used if the Bolna account doesn't offer the template's AI model (Gemini).
-# If Bolna refuses the template's model (gemini-3.6-flash), Gemini 3.5 Flash-Lite is used instead.
-FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash-lite"},)
+# Used if the Bolna account doesn't offer the template's AI model.
+# If Bolna refuses the template's model (gpt-6-luna), GPT-4o-mini is used instead (both in Bolna's Value pack).
+FALLBACK_LLMS = ({"provider": "openai", "family": "openai", "model": "gpt-4o-mini"},)
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
@@ -110,8 +110,10 @@ def language_code(language: str, region: bool = False) -> str:
 
 
 def voice_for_language(voice: dict, language: str, region: bool = False) -> tuple[str, dict]:
-    """The synthesizer (provider, provider_config) for the chosen agent, set to speak the campaign's language."""
-    config = copy.deepcopy(voice["provider_config"])
+    """The synthesizer (provider, provider_config) for the chosen agent, set to speak the campaign's language: the
+    agent's voice for that language (voices.json "languages", e.g. a Bulbul V4 Flash voice tuned for Tamil), else its
+    default voice."""
+    config = {**copy.deepcopy(voice["provider_config"]), **copy.deepcopy((voice.get("languages") or {}).get(language) or {})}
     config.setdefault("language", language_code(language, region))
     return voice["provider"], config
 
@@ -357,7 +359,7 @@ class BolnaClient:
                                                       if k != "speed"}}
                 data = self._create_with_languages(campaign, webhook_url, voice)
         except BolnaError as exc:
-            # A refused voice (e.g. a Cartesia voice Bolna doesn't offer) falls back to the agent's backup voice
+            # A refused voice falls back to the agent's backup voice
             # (voices.json "fallback"), so the campaign still starts.
             backup = (voice or {}).get("fallback")
             if not backup or " 400: " not in str(exc):

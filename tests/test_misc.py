@@ -146,15 +146,24 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
         t = payload["agent_config"]["tasks"][0]["tools_config"]
         return t["synthesizer"], t["transcriber"], payload["agent_prompts"]["task_1"]["system_prompt"]
 
-    # One male and one female Sarvam voice, each speaking every call language; the customer's choice decides.
-    # Cartesia Sonic 3 voices (Rohan for Arjun, Kavitha for Kavya), each speaking every call language.
-    cartesia = {"arjun": ("Rohan", "4877b818-c7fe-4c89-b1cf-eadf8e23da72"),
-                "kavya": ("Kavitha", "01d7796d-ac10-4ea3-8df0-3cc04f2d25ff")}
-    for voice_id, (name, cartesia_id) in cartesia.items():
+    # Sarvam (Bolna Value pack): a native Bulbul V4 Flash voice per language, Bulbul v3 where V4 has none.
+    sarvam = {"arjun": {"English": ("dev_en_conversational", "bulbul:v4-flash"),
+                        "Hindi": ("shubh_hi_customer", "bulbul:v4-flash"),
+                        "Tamil": ("aravind_ta_ads", "bulbul:v4-flash"),
+                        "Telugu": ("shubh", "bulbul:v3"),
+                        "Kannada": ("chetan_kn_conversation", "bulbul:v4-flash")},
+              "kavya": {"English": ("simran_en_sales", "bulbul:v4-flash"),
+                        "Hindi": ("simran_hi_sales", "bulbul:v4-flash"),
+                        "Tamil": ("priya", "bulbul:v3"),
+                        "Telugu": ("kavitha_te_conversation", "bulbul:v4-flash"),
+                        "Kannada": ("chaitra_kn_conversation", "bulbul:v4-flash")}}
+    for voice_id, per_language in sarvam.items():
         for language, code in LANGUAGES.items():
             synth, transcriber, prompt = tools(language, voice_id)
-            assert synth["provider"] == "cartesia" and synth["provider_config"] == {
-                "voice": name, "voice_id": cartesia_id, "model": "sonic-3.5", "speed": 0.9, "language": code}
+            config = synth["provider_config"]
+            assert synth["provider"] == "sarvam"
+            assert (config["voice_id"], config["model"], config["speed"], config["language"]) == (
+                *per_language[language], 0.9, code)
             # Language switching: one Sarvam transcriber that detects the customer's language; the voice starts in
             # the campaign language (Bolna moves it to the detected one after each reply). No per-language pools.
             assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == (
@@ -219,14 +228,14 @@ def test_agent_retried_with_region_language_codes_if_bolna_asks(settings):
     assert sent == [1]
 
 
-def test_no_openai_fallback_when_google_is_not_enabled(settings):
+def test_backup_is_skipped_when_the_provider_is_not_enabled(settings):
     from app.bolna import BolnaClient, BolnaError, load_voices
     models = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append((llm["provider"], llm["model"]))
-        return httpx.Response(400, json={"message": "Provider google is not enabled for your account"})
+        return httpx.Response(400, json={"message": "Provider openai is not enabled for your account"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
@@ -234,14 +243,14 @@ def test_no_openai_fallback_when_google_is_not_enabled(settings):
                 "language": "Tamil"}
     with pytest.raises(BolnaError, match="not enabled"):  # reported, so the campaign shows why it can't start
         client.create_agent(campaign, None, load_voices(settings.voices_path)[0])
-    assert {provider for provider, _ in models} == {"google"}  # never an OpenAI model
-    assert ("google", "gemini-3.5-flash-lite") not in models  # Google itself is off: its backup is skipped too
+    assert {provider for provider, _ in models} == {"openai"}
+    assert ("openai", "gpt-4o-mini") not in models  # OpenAI itself is off: its backup is skipped too
 
 
 def test_template_ai_model(settings):
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
-    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.6-flash")
+    assert (llm["provider"], llm["model"]) == ("openai", "gpt-6-luna")
 
 
 def test_opening_line_and_check_in_are_in_the_call_language(settings):
@@ -556,7 +565,7 @@ def test_agent_knows_its_opening_line_was_already_said(settings):
 
 
 
-def test_flash_falls_back_to_gemini_flash_lite(settings):
+def test_luna_falls_back_to_gpt_4o_mini(settings):
     from app.bolna import BolnaClient, load_voices
     models = []
 
@@ -565,8 +574,8 @@ def test_flash_falls_back_to_gemini_flash_lite(settings):
             return httpx.Response(201, json={"id": "x"})
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append(llm["model"])
-        if llm["model"] == "gemini-3.6-flash":
-            return httpx.Response(400, json={"message": "Model gemini-3.6-flash is not supported"})
+        if llm["model"] == "gpt-6-luna":
+            return httpx.Response(400, json={"message": "Model gpt-6-luna is not supported"})
         return httpx.Response(200, json={"agent_id": "agent-3"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
@@ -574,13 +583,13 @@ def test_flash_falls_back_to_gemini_flash_lite(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-3"
-    assert models[0] == "gemini-3.6-flash" and models[-1] == "gemini-3.5-flash-lite"  # Flash, then Flash-Lite
-    assert all(m.startswith("gemini") for m in models)
+    assert models[0] == "gpt-6-luna" and models[-1] == "gpt-4o-mini"  # Luna, then GPT-4o-mini
+    assert set(models) == {"gpt-6-luna", "gpt-4o-mini"}
 
 
 
 def test_refused_voice_is_reported_never_swapped(settings):
-    # No backup voices: Arjun is always Cartesia Rohan, Kavya always Cartesia Kavitha. If Bolna refuses the voice,
+    # No backup voices: Arjun speaks Tamil with Sarvam Aravind only. If Bolna refuses the voice,
     # the campaign doesn't start and shows Bolna's reason, instead of calling with a different voice.
     from app.bolna import BolnaClient, BolnaError, load_voices
     sent = []
@@ -588,18 +597,18 @@ def test_refused_voice_is_reported_never_swapped(settings):
     def handler(request: httpx.Request) -> httpx.Response:
         synth = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["synthesizer"]
         sent.append((synth["provider"], synth["provider_config"]["voice_id"]))
-        return httpx.Response(400, json={"message": "Invalid voice_id for provider cartesia"})
+        return httpx.Response(400, json={"message": "Invalid voice_id for provider sarvam"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     arjun = load_voices(settings.voices_path)[0]
-    assert "fallback" not in arjun and arjun["provider_config"]["voice"] == "Rohan"
+    assert "fallback" not in arjun
     with pytest.raises(BolnaError, match="Invalid voice_id"):
         client.create_agent(campaign, None, arjun)
-    assert {provider for provider, _ in sent} == {"cartesia"}
-    assert {voice for _, voice in sent} == {"4877b818-c7fe-4c89-b1cf-eadf8e23da72"}  # never Sarvam Shubh
+    assert {provider for provider, _ in sent} == {"sarvam"}
+    assert {voice for _, voice in sent} == {"aravind_ta_ads"}  # never another voice
 
 
 def test_every_language_gets_the_sales_strategy():
@@ -624,7 +633,7 @@ def test_replies_have_room_to_explain(settings):
     assert template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]["max_tokens"] >= 300
 
 
-def test_refused_speed_keeps_the_cartesia_voice(settings):
+def test_refused_speed_keeps_the_same_voice(settings):
     from app.bolna import BolnaClient, load_voices
     sent = []
 
@@ -634,8 +643,8 @@ def test_refused_speed_keeps_the_cartesia_voice(settings):
         if request.url.path != "/v2/agent":
             return httpx.Response(201, json={"id": "x"})
         synth = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["synthesizer"]
-        sent.append((synth["provider"], synth["provider_config"].get("speed")))
-        if "speed" in synth["provider_config"] and synth["provider"] == "cartesia":
+        sent.append((synth["provider_config"]["voice_id"], synth["provider_config"].get("speed")))
+        if "speed" in synth["provider_config"]:
             return httpx.Response(400, json={"message": "Unknown field speed"})
         return httpx.Response(200, json={"agent_id": "agent-s"})
 
@@ -644,7 +653,7 @@ def test_refused_speed_keeps_the_cartesia_voice(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[1]) == "agent-s"
-    assert sent[0] == ("cartesia", 0.9) and sent[-1] == ("cartesia", None)  # same voice, normal speed
+    assert sent[0] == ("priya", 0.9) and sent[-1] == ("priya", None)  # same voice, normal speed
 
 
 SWITCH_MARKS = {"English": "simple Indian English", "Hindi": "everyday Hinglish in Devanagari",
@@ -692,8 +701,10 @@ def test_multilingual_config_sends_the_voice_for_every_language(settings):
     for code, entry in ml["languages"].items():
         assert entry["language"] == code
         assert entry["transcriber"]["language"] == "unknown"  # keeps auto-detect hearing in every language
-        assert entry["synthesizer"]["provider"] == "cartesia"
-        assert entry["synthesizer"]["provider_config"]["voice_id"] == kavya["provider_config"]["voice_id"]
+        assert entry["synthesizer"]["provider"] == "sarvam"
+        expected = (kavya["languages"].get(next(n for n, c in LANGUAGES.items() if c == code)) or
+                    kavya["provider_config"])["voice_id"]
+        assert entry["synthesizer"]["provider_config"]["voice_id"] == expected  # that language's own voice
         assert entry["synthesizer"]["provider_config"]["language"] == code  # the voice follows the language
     fixed = build_agent_payload(settings.bolna_agent_template, campaign, None, kavya, auto_language=False,
                                 multilingual=True)["agent_config"]["tasks"][0]["tools_config"]

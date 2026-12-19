@@ -76,12 +76,17 @@ Restore: `gpg -d intuvora-DATE.sql.gz.gpg | gunzip | psql "$DATABASE_URL"`.
 ### AI agents
 
 Customers choose between two agents in `app/voices.json`; the campaign's calls use the chosen one. Same settings
-and sales script, different voice. Both use **Cartesia Sonic 3.5** voices, which speak all five call languages:
+and sales script, different voice. Both use **Sarvam** voices from Bolna's Value pack: a native **Bulbul V4 Flash**
+voice for each language, and **Bulbul v3** where V4 has no suitable voice (voices.json `languages` overrides the
+agent's default `provider_config` per language):
 
-| Agent | Voice |
-|---|---|
-| **Arjun** (male) | Cartesia Rohan (`4877b818-c7fe-4c89-b1cf-eadf8e23da72`) |
-| **Kavya** (female) | Cartesia Kavitha (`01d7796d-ac10-4ea3-8df0-3cc04f2d25ff`) |
+| Language | Arjun (male) | Kavya (female) |
+|---|---|---|
+| English | Dev (`dev_en_conversational`, V4 Flash) | Simran (`simran_en_sales`, V4 Flash) |
+| Hindi | Shubh (`shubh_hi_customer`, V4 Flash) | Simran (`simran_hi_sales`, V4 Flash) |
+| Tamil | Aravind (`aravind_ta_ads`, V4 Flash) | Priya (`priya`, v3) |
+| Telugu | Shubh (`shubh`, v3) | Kavitha (`kavitha_te_conversation`, V4 Flash) |
+| Kannada | Chetan (`chetan_kn_conversation`, V4 Flash) | Chaitra (`chaitra_kn_conversation`, V4 Flash) |
 
 There are no backup voices: if Bolna refuses an agent's voice, the campaign doesn't start and shows Bolna's
 reason. Voices speak at 0.9x; if Bolna refuses only the speed, the same voice is used at normal speed. The server
@@ -103,9 +108,9 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   show interest (at most twice), and end only when the conversation is complete. Replies: one or two sentences for
   questions, three to five short sentences when explaining; up to 300 tokens per reply. Voices speak at 0.9x
   (slightly slower); if Bolna refuses the speed, the same voice is used at normal speed. The agent's replies
-  are written by Google
-  `gemini-3.6-flash` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
-  Bolna refuses it, `gemini-3.5-flash-lite` is used (`FALLBACK_LLMS`). No OpenAI model is used.
+  are written by OpenAI
+  `gpt-6-luna` (Bolna provider `openai`, temperature 0.7, set in `app/bolna_agent_template.json`); if
+  Bolna refuses it, `gpt-4o-mini` is used (`FALLBACK_LLMS`). All models and voices are in Bolna's Value pack.
 - **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an
   `insufficient_balance` / `provider_account_balance` termination, or a balance error from the call API), the lead
   goes back to the queue uncharged, calling pauses for every campaign, and the campaign page says calls will resume
