@@ -43,7 +43,7 @@ def test_agent_payload_from_customer_details(settings):
     assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == ("sarvam", "saaras:v3", "unknown")
     prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
     assert "You are Kajal" in prompt and "everyday spoken Hindi" in prompt
-    for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "on the phone, in Hindi",
+    for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "in Hindi.",
                  "{{customer_name}}", "{{customer_details}}", "## Listening", "AI assistant calling for Acme"):
         assert text in prompt
     campaign["welcome_message"] = ""
@@ -161,7 +161,7 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
                 "sarvam", "saaras:v3", "unknown")
             assert "multilingual" not in transcriber and "multilingual" not in synth
             assert "high_vad_sensitivity" not in transcriber
-            assert f"on the phone, in {language}" in prompt and "## Changing language during the call" in prompt
+            assert f"in {language}." in prompt and "## Changing language during the call" in prompt
             assert "switch_language" not in prompt
             assert language == "English" or "English letters" in prompt
             # Switching off: fixed language, Deepgram for English and Sarvam for Indian languages.
@@ -226,7 +226,7 @@ def test_backup_is_skipped_when_the_provider_is_not_enabled(settings):
     def handler(request: httpx.Request) -> httpx.Response:
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append((llm["provider"], llm["model"]))
-        return httpx.Response(400, json={"message": "Provider openai is not enabled for your account"})
+        return httpx.Response(400, json={"message": "Provider google is not enabled for your account"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
@@ -234,14 +234,14 @@ def test_backup_is_skipped_when_the_provider_is_not_enabled(settings):
                 "language": "Tamil"}
     with pytest.raises(BolnaError, match="not enabled"):  # reported, so the campaign shows why it can't start
         client.create_agent(campaign, None, load_voices(settings.voices_path)[0])
-    assert {provider for provider, _ in models} == {"openai"}
-    assert ("openai", "gpt-4o-mini") not in models  # OpenAI itself is off: its backup is skipped too
+    assert {provider for provider, _ in models} == {"google"}
+    assert ("google", "gemini-3.5-flash-lite") not in models  # Google itself is off: its backup is skipped too
 
 
 def test_template_ai_model(settings):
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
-    assert (llm["provider"], llm["model"]) == ("openai", "gpt-6-luna")
+    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.6-flash")
 
 
 def test_opening_line_and_check_in_are_in_the_call_language(settings):
@@ -511,8 +511,7 @@ def test_indian_languages_use_their_own_respect_words():
     for language, words in respect.items():
         guide = GUIDES[language]
         assert words in guide and 'No "sir/madam"' in guide and "English letters" in guide, language
-        assert "common English words mixed" in guide and "Say the English word whenever" in guide, language
-        assert '"use ' in guide and "correct" in guide, language
+        assert "Use the English word people actually say" in guide, language
 
 
 def test_voice_bolna_saved_is_logged(settings, caplog):
@@ -557,7 +556,7 @@ def test_agent_knows_its_opening_line_was_already_said(settings):
 
 
 
-def test_luna_falls_back_to_gpt_4o_mini(settings):
+def test_flash_falls_back_to_gemini_flash_lite(settings):
     from app.bolna import BolnaClient, load_voices
     models = []
 
@@ -566,8 +565,8 @@ def test_luna_falls_back_to_gpt_4o_mini(settings):
             return httpx.Response(201, json={"id": "x"})
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append(llm["model"])
-        if llm["model"] == "gpt-6-luna":
-            return httpx.Response(400, json={"message": "Model gpt-6-luna is not supported"})
+        if llm["model"] == "gemini-3.6-flash":
+            return httpx.Response(400, json={"message": "Model gemini-3.6-flash is not supported"})
         return httpx.Response(200, json={"agent_id": "agent-3"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
@@ -575,8 +574,8 @@ def test_luna_falls_back_to_gpt_4o_mini(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-3"
-    assert models[0] == "gpt-6-luna" and models[-1] == "gpt-4o-mini"  # Luna, then GPT-4o-mini
-    assert set(models) == {"gpt-6-luna", "gpt-4o-mini"}
+    assert models[0] == "gemini-3.6-flash" and models[-1] == "gemini-3.5-flash-lite"  # Flash, then Flash-Lite
+    assert set(models) == {"gemini-3.6-flash", "gemini-3.5-flash-lite"}
 
 
 
@@ -667,7 +666,7 @@ def test_switching_instructions_for_every_language_pair():
                      "without asking you to change, understand them but keep replying in the current",
                      "carry on from exactly where you were", "Don't greet, introduce yourself or restart",
                      "Remember\n  everything already said", "until the customer asks for another one",
-                     "same personality and sales\n  approach", "just as clearly", "common English words in English letters, never pure or formal"):
+                     "same personality and sales\n  approach", "just as clearly", "common English words in English letters"):
             assert rule in section.replace("\n  ", " ") or rule in section, (start, rule)
         assert "clearly start speaking another" not in section  # no automatic switching any more
         for target, mark in SWITCH_MARKS.items():
@@ -726,16 +725,3 @@ def test_multilingual_config_is_dropped_if_bolna_refuses_it(settings, caplog):
     assert sent[0] is True and sent[-1] is False          # tried, refused, created without it
     assert "Bolna refused the multilingual config" in caplog.text
     assert "multilingual config: NOT saved" in caplog.text
-
-
-def test_every_language_mixes_in_everyday_english_never_pure():
-    from app.bolna import LANGUAGES, build_system_prompt
-    campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
-    for language in LANGUAGES:
-        prompt = build_system_prompt({**campaign, "language": language}, "Kavya", True)
-        assert "say everyday words in English: use," in prompt, language
-        assert "Never replace them with pure or formal native words" in prompt, language
-        if language != "English":
-            assert f"everyday {language} with common English words, never pure or formal" in prompt, language
-    fixed = build_system_prompt({**campaign, "language": "English"}, "Kavya", switch_languages=False)
-    assert "Mix English" not in fixed and "mix English" not in fixed  # English-only call: nothing to mix

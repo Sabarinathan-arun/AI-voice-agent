@@ -12,9 +12,9 @@
             "agent_type": "simple_llm_agent",
             "agent_flow_type": "streaming",
             "llm_config": {
-              "provider": "openai",
-              "family": "openai",
-              "model": "gpt-6-luna",
+              "provider": "google",
+              "family": "google",
+              "model": "gemini-3.6-flash",
               "max_tokens": 300,
               "temperature": 0.7,
               "request_json": false

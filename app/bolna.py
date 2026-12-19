@@ -52,8 +52,8 @@ STILL_THERE = {
     "te": "హలో, వినిపిస్తుందా?", "kn": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?",
 }
 # Used if the Bolna account doesn't offer the template's AI model.
-# If Bolna refuses the template's model (gpt-6-luna), GPT-4o-mini is used instead (both in Bolna's Value pack).
-FALLBACK_LLMS = ({"provider": "openai", "family": "openai", "model": "gpt-4o-mini"},)
+# If Bolna refuses the template's model (gemini-3.6-flash), Gemini 3.5 Flash-Lite is used instead.
+FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash-lite"},)
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
@@ -136,25 +136,14 @@ You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the cus
 - After switching, carry on from exactly where you were. Don't greet, introduce yourself or restart. Remember
   everything already said: their name, needs, questions, objections and anything agreed.
 - Keep speaking the new language until the customer asks for another one, with the same personality and sales
-  approach. Speak it the everyday way, just as clearly: its own words correctly spelled in its script, mixed with
-  common English words in English letters, never pure or formal:
+  approach. Speak it the everyday way, just as clearly, with each language's own words in its script and the
+  common English words in English letters:
 {switch_styles(language, female)}
 """ if switch_languages else ""
-    # Every Indian language is spoken the everyday way, with common English words, never pure or formal. An English
-    # campaign gets the same rule for any language the customer switches to.
-    indian = language if language != "English" else ("Hindi, Tamil, Telugu or Kannada" if switch_languages else "")
-    mix_english = f"""- {"If you switch to " + indian + ", mix" if language == "English" else "Mix"} English the way \
-people in India really talk: keep
-  the sentence in {"that language" if language == "English" else language}, but say everyday words in English: use, \
-time, service, offer, price, discount, booking,
-  payment, details, problem, plan, team, simple, confirm, EMI. Never replace them with pure or formal native words.
-  Spell the native words correctly. Don't make whole sentences English.
-""" if indian else ""
     spoken_business = spoken(campaign, business)
     say_business = f'Say {business} as "{spoken_business}". ' if spoken_business != business else ""
     return f"""You are {agent_name or "a sales caller"}, calling {{{{customer_name}}}} for {business}. Speak like a friendly \
-local person on the phone, in {language}{"" if language == "English" else
-    f" as people really speak it: everyday {language} with common English words, never pure or formal"}.
+local person on the phone, in {language}.
 {opened}{switching}
 {language_guide(language, agent_name, business, female)}
 
@@ -163,7 +152,7 @@ local person on the phone, in {language}{"" if language == "English" else
   answering a question: explain it properly in three to five short, clear sentences. Never more than five
   sentences in a row; then let the customer respond.
 - Ask one question at a time and wait for the answer. Never talk over the customer.
-{mix_english}- In every language, speak clearly: short, complete sentences with one idea each, simple everyday words in a
+- In every language, speak clearly: short, complete sentences with one idea each, simple everyday words in a
   natural order, and a full stop between ideas so the voice pauses naturally. Write words in full (common short forms like EMI are fine). No "...", no fillers like
   "hmm", no lists, symbols or emojis. Say numbers, prices and times in words.
 - Answer questions directly first. Don't repeat the same sentence.

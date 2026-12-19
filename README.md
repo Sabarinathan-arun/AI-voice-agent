@@ -104,9 +104,9 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   show interest (at most twice), and end only when the conversation is complete. Replies: one or two sentences for
   questions, three to five short sentences when explaining; up to 300 tokens per reply. Voices speak at 0.9x
   (slightly slower); if Bolna refuses the speed, the same voice is used at normal speed. The agent's replies
-  are written by OpenAI
-  `gpt-6-luna` (Bolna provider `openai`, temperature 0.7, set in `app/bolna_agent_template.json`); if
-  Bolna refuses it, `gpt-4o-mini` is used (`FALLBACK_LLMS`). All models and voices are in Bolna's Value pack.
+  are written by Google
+  `gemini-3.6-flash` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
+  Bolna refuses it, `gemini-3.5-flash-lite` is used (`FALLBACK_LLMS`).
 - **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an
   `insufficient_balance` / `provider_account_balance` termination, or a balance error from the call API), the lead
   goes back to the queue uncharged, calling pauses for every campaign, and the campaign page says calls will resume
