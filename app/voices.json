@@ -7,31 +7,9 @@
     "provider": "sarvam",
     "provider_config": {
       "voice": "Shubh",
-      "voice_id": "shubh",
-      "model": "bulbul:v3",
+      "voice_id": "shubh_hi_customer",
+      "model": "bulbul:v4-flash",
       "speed": 0.9
-    },
-    "languages": {
-      "English": {
-        "voice": "Dev",
-        "voice_id": "dev_en_conversational",
-        "model": "bulbul:v4-flash"
-      },
-      "Hindi": {
-        "voice": "Shubh",
-        "voice_id": "shubh_hi_customer",
-        "model": "bulbul:v4-flash"
-      },
-      "Tamil": {
-        "voice": "Aravind",
-        "voice_id": "aravind_ta_ads",
-        "model": "bulbul:v4-flash"
-      },
-      "Kannada": {
-        "voice": "Chetan",
-        "voice_id": "chetan_kn_conversation",
-        "model": "bulbul:v4-flash"
-      }
     },
     "sample_url": ""
   },
@@ -42,32 +20,10 @@
     "description": "Young, cheerful and casual",
     "provider": "sarvam",
     "provider_config": {
-      "voice": "Priya",
-      "voice_id": "priya",
-      "model": "bulbul:v3",
+      "voice": "Aparna",
+      "voice_id": "aparna_hi_customer",
+      "model": "bulbul:v4-flash",
       "speed": 0.9
-    },
-    "languages": {
-      "English": {
-        "voice": "Simran",
-        "voice_id": "simran_en_sales",
-        "model": "bulbul:v4-flash"
-      },
-      "Hindi": {
-        "voice": "Simran",
-        "voice_id": "simran_hi_sales",
-        "model": "bulbul:v4-flash"
-      },
-      "Telugu": {
-        "voice": "Kavitha",
-        "voice_id": "kavitha_te_conversation",
-        "model": "bulbul:v4-flash"
-      },
-      "Kannada": {
-        "voice": "Chaitra",
-        "voice_id": "chaitra_kn_conversation",
-        "model": "bulbul:v4-flash"
-      }
     },
     "sample_url": ""
   }

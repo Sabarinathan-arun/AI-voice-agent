@@ -76,17 +76,13 @@ Restore: `gpg -d intuvora-DATE.sql.gz.gpg | gunzip | psql "$DATABASE_URL"`.
 ### AI agents
 
 Customers choose between two agents in `app/voices.json`; the campaign's calls use the chosen one. Same settings
-and sales script, different voice. Both use **Sarvam** voices from Bolna's Value pack: a native **Bulbul V4 Flash**
-voice for each language, and **Bulbul v3** where V4 has no suitable voice (voices.json `languages` overrides the
-agent's default `provider_config` per language):
+and sales script, different voice. Both use **Sarvam Bulbul V4 Flash** voices (Bolna Value pack), which speak
+all five call languages:
 
-| Language | Arjun (male) | Kavya (female) |
-|---|---|---|
-| English | Dev (`dev_en_conversational`, V4 Flash) | Simran (`simran_en_sales`, V4 Flash) |
-| Hindi | Shubh (`shubh_hi_customer`, V4 Flash) | Simran (`simran_hi_sales`, V4 Flash) |
-| Tamil | Aravind (`aravind_ta_ads`, V4 Flash) | Priya (`priya`, v3) |
-| Telugu | Shubh (`shubh`, v3) | Kavitha (`kavitha_te_conversation`, V4 Flash) |
-| Kannada | Chetan (`chetan_kn_conversation`, V4 Flash) | Chaitra (`chaitra_kn_conversation`, V4 Flash) |
+| Agent | Voice |
+|---|---|
+| **Arjun** (male) | Sarvam Shubh (`shubh_hi_customer`, `bulbul:v4-flash`) |
+| **Kavya** (female) | Sarvam Aparna (`aparna_hi_customer`, `bulbul:v4-flash`) |
 
 There are no backup voices: if Bolna refuses an agent's voice, the campaign doesn't start and shows Bolna's
 reason. Voices speak at 0.9x; if Bolna refuses only the speed, the same voice is used at normal speed. The server

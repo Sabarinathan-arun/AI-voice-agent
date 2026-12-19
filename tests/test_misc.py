@@ -146,24 +146,15 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
         t = payload["agent_config"]["tasks"][0]["tools_config"]
         return t["synthesizer"], t["transcriber"], payload["agent_prompts"]["task_1"]["system_prompt"]
 
-    # Sarvam (Bolna Value pack): a native Bulbul V4 Flash voice per language, Bulbul v3 where V4 has none.
-    sarvam = {"arjun": {"English": ("dev_en_conversational", "bulbul:v4-flash"),
-                        "Hindi": ("shubh_hi_customer", "bulbul:v4-flash"),
-                        "Tamil": ("aravind_ta_ads", "bulbul:v4-flash"),
-                        "Telugu": ("shubh", "bulbul:v3"),
-                        "Kannada": ("chetan_kn_conversation", "bulbul:v4-flash")},
-              "kavya": {"English": ("simran_en_sales", "bulbul:v4-flash"),
-                        "Hindi": ("simran_hi_sales", "bulbul:v4-flash"),
-                        "Tamil": ("priya", "bulbul:v3"),
-                        "Telugu": ("kavitha_te_conversation", "bulbul:v4-flash"),
-                        "Kannada": ("chaitra_kn_conversation", "bulbul:v4-flash")}}
-    for voice_id, per_language in sarvam.items():
+    # Sarvam Bulbul V4 Flash (Bolna Value pack): one voice per agent, speaking every call language.
+    sarvam = {"arjun": "shubh_hi_customer", "kavya": "aparna_hi_customer"}
+    for voice_id, sarvam_id in sarvam.items():
         for language, code in LANGUAGES.items():
             synth, transcriber, prompt = tools(language, voice_id)
             config = synth["provider_config"]
             assert synth["provider"] == "sarvam"
             assert (config["voice_id"], config["model"], config["speed"], config["language"]) == (
-                *per_language[language], 0.9, code)
+                sarvam_id, "bulbul:v4-flash", 0.9, code)
             # Language switching: one Sarvam transcriber that detects the customer's language; the voice starts in
             # the campaign language (Bolna moves it to the detected one after each reply). No per-language pools.
             assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == (
@@ -589,7 +580,7 @@ def test_luna_falls_back_to_gpt_4o_mini(settings):
 
 
 def test_refused_voice_is_reported_never_swapped(settings):
-    # No backup voices: Arjun speaks Tamil with Sarvam Aravind only. If Bolna refuses the voice,
+    # No backup voices: Arjun is always Sarvam Shubh. If Bolna refuses the voice,
     # the campaign doesn't start and shows Bolna's reason, instead of calling with a different voice.
     from app.bolna import BolnaClient, BolnaError, load_voices
     sent = []
@@ -608,7 +599,7 @@ def test_refused_voice_is_reported_never_swapped(settings):
     with pytest.raises(BolnaError, match="Invalid voice_id"):
         client.create_agent(campaign, None, arjun)
     assert {provider for provider, _ in sent} == {"sarvam"}
-    assert {voice for _, voice in sent} == {"aravind_ta_ads"}  # never another voice
+    assert {voice for _, voice in sent} == {"shubh_hi_customer"}  # never another voice
 
 
 def test_every_language_gets_the_sales_strategy():
@@ -653,7 +644,7 @@ def test_refused_speed_keeps_the_same_voice(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Tamil"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[1]) == "agent-s"
-    assert sent[0] == ("priya", 0.9) and sent[-1] == ("priya", None)  # same voice, normal speed
+    assert sent[0] == ("aparna_hi_customer", 0.9) and sent[-1] == ("aparna_hi_customer", None)  # same voice, normal speed
 
 
 SWITCH_MARKS = {"English": "simple Indian English", "Hindi": "everyday Hinglish in Devanagari",
@@ -702,9 +693,7 @@ def test_multilingual_config_sends_the_voice_for_every_language(settings):
         assert entry["language"] == code
         assert entry["transcriber"]["language"] == "unknown"  # keeps auto-detect hearing in every language
         assert entry["synthesizer"]["provider"] == "sarvam"
-        expected = (kavya["languages"].get(next(n for n, c in LANGUAGES.items() if c == code)) or
-                    kavya["provider_config"])["voice_id"]
-        assert entry["synthesizer"]["provider_config"]["voice_id"] == expected  # that language's own voice
+        assert entry["synthesizer"]["provider_config"]["voice_id"] == "aparna_hi_customer"
         assert entry["synthesizer"]["provider_config"]["language"] == code  # the voice follows the language
     fixed = build_agent_payload(settings.bolna_agent_template, campaign, None, kavya, auto_language=False,
                                 multilingual=True)["agent_config"]["tasks"][0]["tools_config"]
