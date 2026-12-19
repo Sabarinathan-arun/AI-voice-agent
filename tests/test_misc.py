@@ -511,7 +511,7 @@ def test_indian_languages_use_their_own_respect_words():
     for language, words in respect.items():
         guide = GUIDES[language]
         assert words in guide and 'No "sir/madam"' in guide and "English letters" in guide, language
-        assert "Use an English word only where people normally say it in English" in guide, language
+        assert "sounds formal or\n  odd on a call" in guide and '"use ' in guide, language
         assert "mostly" in guide and "correct" in guide and "not half-English sentences" in guide, language
 
 
@@ -667,7 +667,7 @@ def test_switching_instructions_for_every_language_pair():
                      "without asking you to change, understand them but keep replying in the current",
                      "carry on from exactly where you were", "Don't greet, introduce yourself or restart",
                      "Remember\n  everything already said", "until the customer asks for another one",
-                     "same personality and sales\n  approach", "just as clearly", "English words (in English letters) only where people normally say them in English"):
+                     "same personality and sales\n  approach", "just as clearly", "English words (in English letters) where people normally say them in English"):
             assert rule in section.replace("\n  ", " ") or rule in section, (start, rule)
         assert "clearly start speaking another" not in section  # no automatic switching any more
         for target, mark in SWITCH_MARKS.items():

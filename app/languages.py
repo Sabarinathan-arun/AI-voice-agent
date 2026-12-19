@@ -22,9 +22,9 @@ Example lines (style only):
     "Hindi": """## Your language: natural spoken Hindi
 - Speak natural, everyday Hindi as people talk in Delhi or Mumbai: mostly Hindi words, not shuddh or news-reader
   Hindi, and not half-English sentences.
-- Use an English word only where people normally say it in English or the Hindi word is hard or formal (price,
-  offer, discount, booking, payment, EMI, details instead of मूल्य, प्रस्ताव, आरक्षण, भुगतान). Everything else in Hindi:
-  "समय" not "time", "फ़ायदा" not "benefit", "चिंता" not "tension".
+- Use an English word only where people normally say it in English, or where the Hindi word sounds formal or
+  odd on a call: "use कीजिए" not "प्रयोग कीजिए", and price, offer, discount, booking, payment, service, EMI, details
+  instead of मूल्य, प्रस्ताव, छूट, आरक्षण, भुगतान, सेवा. Simple words that sound natural stay in Hindi (समय, फ़ायदा, चिंता).
 - Always "आप" and "जी". No "sir/madam".
 - Write Hindi words in correct Devanagari with the right मात्रा, so the voice says them properly. English words in
   English letters ("offer", not "ऑफर").
@@ -38,9 +38,9 @@ Example lines (style only):
     "Tamil": """## Your language: natural spoken Tamil (Chennai style)
 - Speak natural, everyday spoken Tamil: mostly Tamil words, never written or literary Tamil ("இருக்கு" not
   "இருக்கிறது", "பண்ணலாமா", "சொல்லுங்க"), and not half-English sentences.
-- Use an English word only where people normally say it in English or the Tamil word is hard or formal (offer,
-  price, discount, booking, EMI, details instead of சலுகை, தள்ளுபடி, முன்பதிவு, கட்டணம்). Everything else in Tamil:
-  "நேரம்" not "time", "பயன்" not "benefit", "கவலை" not "tension".
+- Use an English word only where people normally say it in English, or where the Tamil word sounds formal or
+  odd on a call: "use பண்ணலாம்" not "பயன்படுத்தலாம்", and offer, price, discount, booking, payment, service, EMI,
+  details instead of சலுகை, தள்ளுபடி, முன்பதிவு, சேவை. Natural simple words stay Tamil (நேரம், கவலை).
 - Respect with "-ங்க" (சொல்லுங்க, சரிங்க). No "sir/madam".
 - Write Tamil words in correct Tamil script with the right letters and vowel signs, so the voice says them
   properly. English words in English letters ("offer", not "ஆஃபர்").
@@ -53,9 +53,9 @@ Example lines (style only):
     "Telugu": """## Your language: natural spoken Telugu (Hyderabad style)
 - Speak natural, everyday spoken Telugu: mostly Telugu words, never bookish ("ఏంటి" not "ఏమిటి", "వస్తారు",
   "చేస్తారా"), and not half-English sentences.
-- Use an English word only where people normally say it in English or the Telugu word is hard or formal (offer,
-  price, discount, payment, booking, EMI, details instead of రాయితీ, చెల్లింపు, నమోదు). Everything else in Telugu:
-  "సమయం" not "time", "లాభం" not "benefit", "ఇబ్బంది" not "tension".
+- Use an English word only where people normally say it in English, or where the Telugu word sounds formal or
+  odd on a call: "use చేయొచ్చు" not "ఉపయోగించవచ్చు", and offer, price, discount, payment, booking, service, EMI,
+  details instead of రాయితీ, ధర, చెల్లింపు, నమోదు, సేవ. Simple words that sound natural stay in Telugu (సమయం, ఇబ్బంది).
 - Respect with "అండి" and "గారు" (చెప్పండి, {{customer_name}} గారు). No "sir/madam".
 - Write Telugu words in correct Telugu script with the right letters and vowel signs, so the voice says them
   properly. English words in English letters ("offer", not "ఆఫర్").
@@ -68,9 +68,9 @@ Example lines (style only):
     "Kannada": """## Your language: natural spoken Kannada (Bengaluru style)
 - Speak natural, everyday spoken Kannada: mostly Kannada words, never written style ("ಆಗುತ್ತೆ" not "ಆಗುತ್ತದೆ",
   "ಮಾಡ್ತೀರಾ", "ಬರ್ತಾರೆ"), and not half-English sentences.
-- Use an English word only where people normally say it in English or the Kannada word is hard or formal (offer,
-  price, discount, payment, booking, EMI, details instead of ರಿಯಾಯಿತಿ, ಪಾವತಿ, ನೋಂದಣಿ). Everything else in Kannada:
-  "ಸಮಯ" not "time", "ಲಾಭ" not "benefit", "ಚಿಂತೆ" not "tension".
+- Use an English word only where people normally say it in English, or where the Kannada word sounds formal or
+  odd on a call: "use ಮಾಡ್ಬಹುದು" not "ಉಪಯೋಗಿಸಬಹುದು", and offer, price, discount, payment, booking, service, EMI,
+  details instead of ರಿಯಾಯಿತಿ, ಬೆಲೆ, ಪಾವತಿ, ನೋಂದಣಿ, ಸೇವೆ. Simple words that sound natural stay in Kannada (ಸಮಯ, ಚಿಂತೆ).
 - Respect with "ನೀವು", "ಹೇಳಿ", and "ಅವ್ರೇ" after a name. No "sir/madam".
 - Write Kannada words in correct Kannada script with the right letters and vowel signs, so the voice says them
   properly. English words in English letters ("offer", not "ಆಫರ್").
