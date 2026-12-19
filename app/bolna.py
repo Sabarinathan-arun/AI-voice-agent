@@ -140,15 +140,21 @@ You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the cus
   common English words in English letters, never pure or formal:
 {switch_styles(language, female)}
 """ if switch_languages else ""
-    mix_english = "" if language == "English" else f"""- Mix English the way people in India really talk: keep
-  the sentence in {language}, but say everyday words in English: use, time, service, offer, price, discount, booking,
-  payment, details, problem, plan, team, simple, confirm, EMI. Never replace them with pure or formal {language}
-  words. Spell the {language} words correctly. Don't make whole sentences English.
-"""
+    # Every Indian language is spoken the everyday way, with common English words, never pure or formal. An English
+    # campaign gets the same rule for any language the customer switches to.
+    indian = language if language != "English" else ("Hindi, Tamil, Telugu or Kannada" if switch_languages else "")
+    mix_english = f"""- {"If you switch to " + indian + ", mix" if language == "English" else "Mix"} English the way \
+people in India really talk: keep
+  the sentence in {"that language" if language == "English" else language}, but say everyday words in English: use, \
+time, service, offer, price, discount, booking,
+  payment, details, problem, plan, team, simple, confirm, EMI. Never replace them with pure or formal native words.
+  Spell the native words correctly. Don't make whole sentences English.
+""" if indian else ""
     spoken_business = spoken(campaign, business)
     say_business = f'Say {business} as "{spoken_business}". ' if spoken_business != business else ""
     return f"""You are {agent_name or "a sales caller"}, calling {{{{customer_name}}}} for {business}. Speak like a friendly \
-local person on the phone, in {language}.
+local person on the phone, in {language}{"" if language == "English" else
+    f" as people really speak it: everyday {language} with common English words, never pure or formal"}.
 {opened}{switching}
 {language_guide(language, agent_name, business, female)}
 

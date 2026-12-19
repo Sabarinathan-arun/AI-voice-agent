@@ -43,7 +43,7 @@ def test_agent_payload_from_customer_details(settings):
     assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == ("sarvam", "saaras:v3", "unknown")
     prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
     assert "You are Kajal" in prompt and "everyday spoken Hindi" in prompt
-    for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "in Hindi.",
+    for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "on the phone, in Hindi",
                  "{{customer_name}}", "{{customer_details}}", "## Listening", "AI assistant calling for Acme"):
         assert text in prompt
     campaign["welcome_message"] = ""
@@ -161,7 +161,7 @@ def test_each_language_gets_a_voice_and_transcriber_that_speak_it(settings):
                 "sarvam", "saaras:v3", "unknown")
             assert "multilingual" not in transcriber and "multilingual" not in synth
             assert "high_vad_sensitivity" not in transcriber
-            assert f"in {language}." in prompt and "## Changing language during the call" in prompt
+            assert f"on the phone, in {language}" in prompt and "## Changing language during the call" in prompt
             assert "switch_language" not in prompt
             assert language == "English" or "English letters" in prompt
             # Switching off: fixed language, Deepgram for English and Sarvam for Indian languages.
@@ -726,3 +726,16 @@ def test_multilingual_config_is_dropped_if_bolna_refuses_it(settings, caplog):
     assert sent[0] is True and sent[-1] is False          # tried, refused, created without it
     assert "Bolna refused the multilingual config" in caplog.text
     assert "multilingual config: NOT saved" in caplog.text
+
+
+def test_every_language_mixes_in_everyday_english_never_pure():
+    from app.bolna import LANGUAGES, build_system_prompt
+    campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
+    for language in LANGUAGES:
+        prompt = build_system_prompt({**campaign, "language": language}, "Kavya", True)
+        assert "say everyday words in English: use," in prompt, language
+        assert "Never replace them with pure or formal native words" in prompt, language
+        if language != "English":
+            assert f"everyday {language} with common English words, never pure or formal" in prompt, language
+    fixed = build_system_prompt({**campaign, "language": "English"}, "Kavya", switch_languages=False)
+    assert "Mix English" not in fixed and "mix English" not in fixed  # English-only call: nothing to mix
