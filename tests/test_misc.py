@@ -42,7 +42,7 @@ def test_agent_payload_from_customer_details(settings):
     # Sarvam detects the language the customer speaks, so the call can follow them.
     assert (transcriber["provider"], transcriber["model"], transcriber["language"]) == ("sarvam", "saaras:v3", "unknown")
     prompt = payload["agent_prompts"]["task_1"]["system_prompt"]
-    assert "You are Kajal" in prompt and "everyday spoken Hindi" in prompt
+    assert "You are Kajal" in prompt and "natural spoken Hindi" in prompt
     for text in ("Acme", "Solar since 2015", "3kW system", "Book a visit", "in Hindi.",
                  "{{customer_name}}", "{{customer_details}}", "## Listening", "AI assistant calling for Acme"):
         assert text in prompt
@@ -407,7 +407,7 @@ def test_call_extractor_request_and_failures(monkeypatch):
 
 
 # Words only found in one language's guide: each prompt must have its own and none of the others'.
-MARKERS = {"English": "everyday Indian English", "Hindi": "everyday spoken Hindi", "Tamil": "(Chennai style)",
+MARKERS = {"English": "everyday Indian English", "Hindi": "Your language: natural spoken Hindi", "Tamil": "(Chennai style)",
            "Telugu": "(Hyderabad style)", "Kannada": "(Bengaluru style)"}
 NATIVE = {"Hindi": ("जी", "बोल रहा हूँ", "आप"),
           "Tamil": ("சொல்லுங்க", "பண்ணலாமா", "இருக்கு"),
@@ -511,7 +511,8 @@ def test_indian_languages_use_their_own_respect_words():
     for language, words in respect.items():
         guide = GUIDES[language]
         assert words in guide and 'No "sir/madam"' in guide and "English letters" in guide, language
-        assert "Use the English word people actually say" in guide, language
+        assert "Use an English word only where people normally say it in English" in guide, language
+        assert "mostly" in guide and "correct" in guide and "not half-English sentences" in guide, language
 
 
 def test_voice_bolna_saved_is_logged(settings, caplog):
@@ -647,7 +648,7 @@ def test_refused_speed_keeps_the_same_voice(settings):
     assert sent[0] == ("aparna_hi_customer", 0.9) and sent[-1] == ("aparna_hi_customer", None)  # same voice, normal speed
 
 
-SWITCH_MARKS = {"English": "simple Indian English", "Hindi": "everyday Hinglish in Devanagari",
+SWITCH_MARKS = {"English": "simple Indian English", "Hindi": "natural spoken Hindi in Devanagari",
                 "Tamil": "spoken Chennai Tamil in Tamil script", "Telugu": "spoken Hyderabad Telugu in Telugu script",
                 "Kannada": "spoken Bengaluru Kannada in Kannada script"}
 
@@ -666,7 +667,7 @@ def test_switching_instructions_for_every_language_pair():
                      "without asking you to change, understand them but keep replying in the current",
                      "carry on from exactly where you were", "Don't greet, introduce yourself or restart",
                      "Remember\n  everything already said", "until the customer asks for another one",
-                     "same personality and sales\n  approach", "just as clearly", "common English words in English letters"):
+                     "same personality and sales\n  approach", "just as clearly", "English words (in English letters) only where people normally say them in English"):
             assert rule in section.replace("\n  ", " ") or rule in section, (start, rule)
         assert "clearly start speaking another" not in section  # no automatic switching any more
         for target, mark in SWITCH_MARKS.items():

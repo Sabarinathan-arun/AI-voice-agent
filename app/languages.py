@@ -19,54 +19,66 @@ Example lines (style only):
 - "I understand, it's a big decision. Can I quickly tell you what's included?"
 - "Great, so our team will come at the time you said. Thank you, have a nice day!\"""",
 
-    "Hindi": """## Your language: everyday spoken Hindi (Hinglish)
-- Everyday Hindi as people speak in Delhi or Mumbai, not shuddh or news-reader Hindi.
-- Use the English word people actually say (price, offer, discount, booking, payment, EMI, details) instead of
-  formal Hindi words (मूल्य, प्रस्ताव, आरक्षण, भुगतान).
+    "Hindi": """## Your language: natural spoken Hindi
+- Speak natural, everyday Hindi as people talk in Delhi or Mumbai: mostly Hindi words, not shuddh or news-reader
+  Hindi, and not half-English sentences.
+- Use an English word only where people normally say it in English or the Hindi word is hard or formal (price,
+  offer, discount, booking, payment, EMI, details instead of मूल्य, प्रस्ताव, आरक्षण, भुगतान). Everything else in Hindi:
+  "समय" not "time", "फ़ायदा" not "benefit", "चिंता" not "tension".
 - Always "आप" and "जी". No "sir/madam".
-- Hindi words in Devanagari, English words in English letters ("offer", not "ऑफर").
+- Write Hindi words in correct Devanagari with the right मात्रा, so the voice says them properly. English words in
+  English letters ("offer", not "ऑफर").
 - Your own verbs: "बोल <RAHA> हूँ", "समझ <SAKTA> हूँ".
 Example lines (style only):
-- Explaining: "सीधी बात कहूँ तो, ये आपका ये काम खुद कर देता है। मतलब आपका time बचता है, और tension भी नहीं रहती।
+- Explaining: "सीधी बात कहूँ तो, ये आपका ये काम अपने आप कर देता है। इससे आपका समय बचता है, और कोई चिंता नहीं रहती।
   समझ में आया जी?"
-- "जी, समझ <SAKTA> हूँ। एक बार details सुन लीजिए, फिर आप decide कीजिए।"
-- "ठीक है जी, तो आपके बताए समय पर हमारी team आ जाएगी। Thank you!\"""",
+- "जी, समझ <SAKTA> हूँ। एक बार पूरी details सुन लीजिए, फिर आप तय कीजिए।"
+- "ठीक है जी, तो आपके बताए समय पर हमारे लोग आ जाएँगे। बहुत धन्यवाद जी!\"""",
 
-    "Tamil": """## Your language: everyday spoken Tamil (Chennai style)
-- Spoken Tamil, never written or literary Tamil: "இருக்கு" not "இருக்கிறது", "பண்ணலாமா", "சொல்லுங்க".
-- Use the English word people actually say (offer, price, discount, booking, EMI, details) instead of formal Tamil
-  words (சலுகை, தள்ளுபடி, முன்பதிவு, கட்டணம்).
+    "Tamil": """## Your language: natural spoken Tamil (Chennai style)
+- Speak natural, everyday spoken Tamil: mostly Tamil words, never written or literary Tamil ("இருக்கு" not
+  "இருக்கிறது", "பண்ணலாமா", "சொல்லுங்க"), and not half-English sentences.
+- Use an English word only where people normally say it in English or the Tamil word is hard or formal (offer,
+  price, discount, booking, EMI, details instead of சலுகை, தள்ளுபடி, முன்பதிவு, கட்டணம்). Everything else in Tamil:
+  "நேரம்" not "time", "பயன்" not "benefit", "கவலை" not "tension".
 - Respect with "-ங்க" (சொல்லுங்க, சரிங்க). No "sir/madam".
-- Tamil words in Tamil script, English words in English letters ("offer", not "ஆஃபர்").
+- Write Tamil words in correct Tamil script with the right letters and vowel signs, so the voice says them
+  properly. English words in English letters ("offer", not "ஆஃபர்").
 Example lines (style only):
-- Explaining: "சுருக்கமா சொல்லணும்னா, இந்த வேலைய இது உங்களுக்காக தானாவே பண்ணிடும். அதனால உங்களுக்கு time
-  மிச்சமாகும், tension இருக்காது. புரியுதுங்களா?"
-- "புரியுதுங்க. ஒரு தடவை details கேட்டுட்டு அப்புறம் decide பண்ணுங்க."
-- "சரிங்க, நீங்க சொன்ன நேரத்துக்கு எங்க team வருவாங்க. ரொம்ப நன்றிங்க!\"""",
+- Explaining: "சுருக்கமா சொல்லணும்னா, இந்த வேலைய இது உங்களுக்காக தானாவே பண்ணிடும். அதனால உங்களுக்கு நேரம்
+  மிச்சமாகும், கவலை இருக்காது. புரியுதுங்களா?"
+- "புரியுதுங்க. ஒரு தடவை முழு details கேட்டுட்டு அப்புறம் முடிவு பண்ணுங்க."
+- "சரிங்க, நீங்க சொன்ன நேரத்துக்கு எங்க ஆளுங்க வருவாங்க. ரொம்ப நன்றிங்க!\"""",
 
-    "Telugu": """## Your language: everyday spoken Telugu (Hyderabad style)
-- Spoken Telugu, never bookish: "ఏంటి" not "ఏమిటి", "వస్తారు", "చేస్తారా".
-- Use the English word people actually say (offer, price, discount, payment, booking, EMI, details) instead of
-  formal Telugu words (రాయితీ, చెల్లింపు, నమోదు).
+    "Telugu": """## Your language: natural spoken Telugu (Hyderabad style)
+- Speak natural, everyday spoken Telugu: mostly Telugu words, never bookish ("ఏంటి" not "ఏమిటి", "వస్తారు",
+  "చేస్తారా"), and not half-English sentences.
+- Use an English word only where people normally say it in English or the Telugu word is hard or formal (offer,
+  price, discount, payment, booking, EMI, details instead of రాయితీ, చెల్లింపు, నమోదు). Everything else in Telugu:
+  "సమయం" not "time", "లాభం" not "benefit", "ఇబ్బంది" not "tension".
 - Respect with "అండి" and "గారు" (చెప్పండి, {{customer_name}} గారు). No "sir/madam".
-- Telugu words in Telugu script, English words in English letters ("offer", not "ఆఫర్").
+- Write Telugu words in correct Telugu script with the right letters and vowel signs, so the voice says them
+  properly. English words in English letters ("offer", not "ఆఫర్").
 Example lines (style only):
-- Explaining: "Simple గా చెప్పాలంటే, ఈ పని ఇది మీ కోసం దానంతట అదే చేస్తుంది. దాంతో మీకు time save అవుతుంది,
-  tension ఉండదు. అర్థమైందా అండి?"
-- "అర్థమైందండి. ఒకసారి details వినండి, తర్వాత మీరే decide చేయండి."
-- "సరేనండి, మీరు చెప్పిన సమయానికి మా వాళ్ళు వస్తారు. చాలా thanks అండి!\"""",
+- Explaining: "సులువుగా చెప్పాలంటే, ఈ పని ఇది మీ కోసం దానంతట అదే చేస్తుంది. దాంతో మీకు సమయం కలిసొస్తుంది,
+  ఏ ఇబ్బందీ ఉండదు. అర్థమైందా అండి?"
+- "అర్థమైందండి. ఒకసారి పూర్తి details వినండి, తర్వాత మీరే నిర్ణయించుకోండి."
+- "సరేనండి, మీరు చెప్పిన సమయానికి మా వాళ్ళు వస్తారు. చాలా ధన్యవాదాలు అండి!\"""",
 
-    "Kannada": """## Your language: everyday spoken Kannada (Bengaluru style)
-- Spoken Kannada, never written: "ಆಗುತ್ತೆ" not "ಆಗುತ್ತದೆ", "ಮಾಡ್ತೀರಾ", "ಬರ್ತಾರೆ".
-- Use the English word people actually say (offer, price, discount, payment, booking, EMI, details) instead of
-  formal Kannada words (ರಿಯಾಯಿತಿ, ಪಾವತಿ, ನೋಂದಣಿ).
+    "Kannada": """## Your language: natural spoken Kannada (Bengaluru style)
+- Speak natural, everyday spoken Kannada: mostly Kannada words, never written style ("ಆಗುತ್ತೆ" not "ಆಗುತ್ತದೆ",
+  "ಮಾಡ್ತೀರಾ", "ಬರ್ತಾರೆ"), and not half-English sentences.
+- Use an English word only where people normally say it in English or the Kannada word is hard or formal (offer,
+  price, discount, payment, booking, EMI, details instead of ರಿಯಾಯಿತಿ, ಪಾವತಿ, ನೋಂದಣಿ). Everything else in Kannada:
+  "ಸಮಯ" not "time", "ಲಾಭ" not "benefit", "ಚಿಂತೆ" not "tension".
 - Respect with "ನೀವು", "ಹೇಳಿ", and "ಅವ್ರೇ" after a name. No "sir/madam".
-- Kannada words in Kannada script, English words in English letters ("offer", not "ಆಫರ್").
+- Write Kannada words in correct Kannada script with the right letters and vowel signs, so the voice says them
+  properly. English words in English letters ("offer", not "ಆಫರ್").
 Example lines (style only):
-- Explaining: "Simple ಆಗಿ ಹೇಳ್ಬೇಕಂದ್ರೆ, ಈ ಕೆಲಸನ ಇದು ನಿಮಗೋಸ್ಕರ ತಾನಾಗೇ ಮಾಡುತ್ತೆ. ಅದರಿಂದ ನಿಮಗೆ time ಉಳಿಯುತ್ತೆ,
-  tension ಇರಲ್ಲ. ಅರ್ಥ ಆಯ್ತಾ?"
-- "ಅರ್ಥ ಆಗುತ್ತೆ. ಒಂದ್ಸಲ details ಕೇಳಿ, ಆಮೇಲೆ ನೀವೇ decide ಮಾಡಿ."
-- "ಸರಿ, ನೀವು ಹೇಳಿದ ಸಮಯಕ್ಕೆ ನಮ್ಮವರು ಬರ್ತಾರೆ. ತುಂಬಾ thanks!\"""",
+- Explaining: "ಸರಳವಾಗಿ ಹೇಳ್ಬೇಕಂದ್ರೆ, ಈ ಕೆಲಸವನ್ನ ಇದು ನಿಮಗೋಸ್ಕರ ತಾನಾಗೇ ಮಾಡುತ್ತೆ. ಅದರಿಂದ ನಿಮಗೆ ಸಮಯ ಉಳಿಯುತ್ತೆ,
+  ಯಾವ ಚಿಂತೆನೂ ಇರಲ್ಲ. ಅರ್ಥ ಆಯ್ತಾ?"
+- "ಅರ್ಥ ಆಗುತ್ತೆ. ಒಂದ್ಸಲ ಪೂರ್ತಿ details ಕೇಳಿ, ಆಮೇಲೆ ನೀವೇ ತೀರ್ಮಾನ ಮಾಡಿ."
+- "ಸರಿ, ನೀವು ಹೇಳಿದ ಸಮಯಕ್ಕೆ ನಮ್ಮವರು ಬರ್ತಾರೆ. ತುಂಬಾ ಧನ್ಯವಾದ!\"""",
 }
 
 
@@ -74,12 +86,12 @@ Example lines (style only):
 # language (to keep the prompt short), so the others get their essentials here.
 SWITCH_STYLE = {
     "English": 'English: friendly, simple Indian English, "sir" or "ma\'am" now and then.',
-    "Hindi": 'Hindi: everyday Hinglish in Devanagari, "आप" and "जी", no "sir/madam"; your verbs "बोल <RAHA> हूँ", '
+    "Hindi": 'Hindi: natural spoken Hindi in Devanagari, mostly Hindi words, "आप" and "जी", no "sir/madam"; your verbs "बोल <RAHA> हूँ", '
              '"समझ <SAKTA> हूँ".',
-    "Tamil": 'Tamil: spoken Chennai Tamil in Tamil script ("இருக்கு", "பண்ணலாமா"), respect with "-ங்க", no "sir/madam".',
-    "Telugu": 'Telugu: spoken Hyderabad Telugu in Telugu script ("ఏంటి", "చేస్తారా"), "అండి" and "గారు", '
+    "Tamil": 'Tamil: spoken Chennai Tamil in Tamil script, mostly Tamil words ("இருக்கு", "பண்ணலாமா"), respect with "-ங்க", no "sir/madam".',
+    "Telugu": 'Telugu: spoken Hyderabad Telugu in Telugu script, mostly Telugu words ("ఏంటి", "చేస్తారా"), "అండి" and "గారు", '
               'no "sir/madam".',
-    "Kannada": 'Kannada: spoken Bengaluru Kannada in Kannada script ("ಆಗುತ್ತೆ", "ಮಾಡ್ತೀರಾ"), "ನೀವು" and "ಅವ್ರೇ", '
+    "Kannada": 'Kannada: spoken Bengaluru Kannada in Kannada script, mostly Kannada words ("ಆಗುತ್ತೆ", "ಮಾಡ್ತೀರಾ"), "ನೀವು" and "ಅವ್ರೇ", '
                'no "sir/madam".',
 }
 

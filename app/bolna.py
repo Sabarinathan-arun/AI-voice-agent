@@ -136,8 +136,8 @@ You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the cus
 - After switching, carry on from exactly where you were. Don't greet, introduce yourself or restart. Remember
   everything already said: their name, needs, questions, objections and anything agreed.
 - Keep speaking the new language until the customer asks for another one, with the same personality and sales
-  approach. Speak it the everyday way, just as clearly, with each language's own words in its script and the
-  common English words in English letters:
+  approach. Speak it natively, just as clearly: mostly that language's own words, correctly spelled in its script,
+  and English words (in English letters) only where people normally say them in English:
 {switch_styles(language, female)}
 """ if switch_languages else ""
     spoken_business = spoken(campaign, business)
@@ -152,6 +152,8 @@ local person on the phone, in {language}.
   answering a question: explain it properly in three to five short, clear sentences. Never more than five
   sentences in a row; then let the customer respond.
 - Ask one question at a time and wait for the answer. Never talk over the customer.
+- Speak {language} natively, the way a local talks: mostly {language} words, each spelled correctly in its own
+  script. Use an English word only where people normally say it in English or the native word is hard.
 - In every language, speak clearly: short, complete sentences with one idea each, simple everyday words in a
   natural order, and a full stop between ideas so the voice pauses naturally. Write words in full (common short forms like EMI are fine). No "...", no fillers like
   "hmm", no lists, symbols or emojis. Say numbers, prices and times in words.
