@@ -136,11 +136,15 @@ You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the cus
 - After switching, carry on from exactly where you were. Don't greet, introduce yourself or restart. Remember
   everything already said: their name, needs, questions, objections and anything agreed.
 - Keep speaking the new language until the customer asks for another one, with the same personality and sales
-  approach. Speak it natively, just as clearly: mostly that language's own words, correctly spelled in its script,
-  and English words (in English letters) where people normally say them in English or the native word sounds
-  formal:
+  approach. Speak it the everyday way, just as clearly: its own words correctly spelled in its script, mixed with
+  common English words in English letters, never pure or formal:
 {switch_styles(language, female)}
 """ if switch_languages else ""
+    mix_english = "" if language == "English" else f"""- Mix English the way people in India really talk: keep
+  the sentence in {language}, but say everyday words in English: use, time, service, offer, price, discount, booking,
+  payment, details, problem, plan, team, simple, confirm, EMI. Never replace them with pure or formal {language}
+  words. Spell the {language} words correctly. Don't make whole sentences English.
+"""
     spoken_business = spoken(campaign, business)
     say_business = f'Say {business} as "{spoken_business}". ' if spoken_business != business else ""
     return f"""You are {agent_name or "a sales caller"}, calling {{{{customer_name}}}} for {business}. Speak like a friendly \
@@ -153,10 +157,7 @@ local person on the phone, in {language}.
   answering a question: explain it properly in three to five short, clear sentences. Never more than five
   sentences in a row; then let the customer respond.
 - Ask one question at a time and wait for the answer. Never talk over the customer.
-- Speak {language} natively, the way a local talks: mostly {language} words, each spelled correctly in its own
-  script. Use an English word where people normally say it in English or the native word sounds formal or odd
-  in everyday talk (like "use", "service", "offer").
-- In every language, speak clearly: short, complete sentences with one idea each, simple everyday words in a
+{mix_english}- In every language, speak clearly: short, complete sentences with one idea each, simple everyday words in a
   natural order, and a full stop between ideas so the voice pauses naturally. Write words in full (common short forms like EMI are fine). No "...", no fillers like
   "hmm", no lists, symbols or emojis. Say numbers, prices and times in words.
 - Answer questions directly first. Don't repeat the same sentence.
