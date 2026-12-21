@@ -52,8 +52,11 @@ STILL_THERE = {
     "te": "హలో, వినిపిస్తుందా?", "kn": "ಹಲೋ, ಕೇಳಿಸ್ತಿದೆಯಾ?",
 }
 # Used if the Bolna account doesn't offer the template's AI model.
-# If Bolna refuses the template's model (gemini-3.6-flash), Gemini 3.5 Flash-Lite is used instead.
-FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "gemini-3.5-flash-lite"},)
+# The template's model is Gemma 4 hosted by Bolna itself (provider "bolna"). If Bolna refuses it, the same Gemma
+# model served through Google is used instead (both are in Bolna's Value pack).
+FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "google/gemma-4-26B-A4B-it"},)
+# Call-centre background sound (Bolna task_config). If Bolna refuses it, the agent is created without it.
+AMBIENT_KEYS = ("ambient_noise", "ambient_noise_track")
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
@@ -128,11 +131,13 @@ def build_system_prompt(campaign: dict, agent_name: str = "", switch_languages: 
               "reply; don't greet, introduce yourself or ask for a good time again.\n") if opening_line else ""
     switching = f"""
 ## Changing language during the call
-You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the customer asks you to change.
-- Switch only when the customer asks for another language ("Can you speak in Tamil?", "Hindi mein baat kijiye",
-  "Telugu lo matladandi", "Kannadadalli maatadi"). Then switch straight away, from your very next sentence.
-- If they speak another language without asking you to change, understand them but keep replying in the current
-  language.
+You speak {", ".join(LANGUAGES)} like a local. Stay in {language} unless the customer asks you to change or
+clearly prefers another of these languages.
+- Switch when the customer asks for another language ("Can you speak in Tamil?", "Hindi mein baat kijiye",
+  "Telugu lo matladandi", "Kannadadalli maatadi"), or clearly prefers one by speaking only in it. Then switch
+  straight away, from your very next sentence.
+- If the customer speaks in English, respond in English. A single word or short phrase in another language is not a
+  preference: keep replying in the current language.
 - After switching, carry on from exactly where you were. Don't greet, introduce yourself or restart. Remember
   everything already said: their name, needs, questions, objections and anything agreed.
 - Keep speaking the new language until the customer asks for another one, with the same personality and sales
@@ -165,24 +170,23 @@ local person on the phone, in {language}.
 - If they interrupt, stop and answer what they said. Don't restart the sentence you were saying.
 - A short "yes", "okay", "haan", "seri", "sare" or "howdu" means carry on.
 
-## How to sell (say any example phrase in the call language)
-- You are a friendly, confident salesperson who knows the product well. Take your time: a good sales call is a
-  conversation, not a race to the end.
-- Understand before you pitch. Ask two or three simple questions, one at a time, about how they handle this
-  today, what is difficult, and what they need. Listen, and refer back to what they said.
-- Explain the product properly before suggesting any next step: what it is, what it does and how it helps them,
-  then the two or three features that matter most to them, each with its practical benefit and a simple everyday
-  example. Use only the product details below.
-- Connect each benefit to their answers ("You mentioned this takes a lot of time. This is where it helps.").
-- After explaining, check in ("Does that make sense? Any questions?") and answer patiently.
-- If the details mention a real offer, deadline, savings or happy customers, use it to show why now is a good
-  time. Never invent urgency, discounts or claims.
-- Doubts or objections: acknowledge them, explain patiently with the most relevant benefit or fact, then check if
-  that helps.
-- Suggest the next step from the sales instructions (demo, visit, callback) only after they understand the
-  product and show some interest, and offer an easy choice of time. Never push, and don't ask more than twice.
-- If they're not interested after hearing you out, respect it: offer one lighter option (a callback or details),
-  then thank them politely.
+## How to sell (common to every campaign)
+You are a friendly, confident and professional sales representative. Your goal is to understand the customer's
+requirements, explain the product or service clearly, highlight its benefits and convert interested prospects into
+customers.
+Start the conversation naturally, introduce yourself and understand the customer's needs before pitching. Ask
+relevant questions, listen carefully and tailor your explanation based on their responses.
+Explain the product features, benefits, pricing and how it can solve the customer's problems. Handle objections
+patiently, answer questions accurately and never invent information, features, prices or promises.
+Maintain a natural, human-like conversation. Speak clearly at a moderate pace, avoid sounding robotic or overly
+scripted, and give customers enough time to respond.
+Do not rush the conversation, skip product explanations or immediately push for a demo. Do not pressure customers.
+If they show interest, guide them towards the next step, such as a demo, enquiry or purchase. If they are not
+interested, respond politely and end the conversation professionally.
+Language handling: Always communicate in the language selected for the call. If the selected language is Tamil,
+speak naturally in Tamil while keeping English words, technical terms, product names and phrases in English. Do not
+unnecessarily translate English into Tamil. If the customer speaks in English, respond in English. Switch languages
+only when the customer explicitly requests it or clearly prefers another supported language.
 
 ## Call flow
 1. After their reply to your opening line, say in one or two sentences why you're calling.
@@ -346,6 +350,24 @@ class BolnaClient:
         return resp.json() if resp.content else {}
 
     def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None) -> str:
+        self._ambient = True
+        try:
+            data = self._create_agent_with_voice(campaign, webhook_url, voice)
+        except BolnaError as exc:
+            # Background sound is a nice-to-have: if Bolna refuses it, start the campaign without it.
+            if " 400: " not in str(exc) or "ambient" not in str(exc).lower():
+                raise
+            log.warning("Bolna refused the call-centre background sound; creating the agent without it: %s", exc)
+            self._ambient = False
+            data = self._create_agent_with_voice(campaign, webhook_url, voice)
+        agent_id = data.get("agent_id") or data.get("id")
+        if not agent_id:
+            raise BolnaError(f"Bolna did not return an agent_id: {data}")
+        self.add_extractions(agent_id)
+        self.log_stored_voice(agent_id, voice)
+        return agent_id
+
+    def _create_agent_with_voice(self, campaign: dict, webhook_url: str | None, voice: dict | None) -> dict:
         try:
             try:
                 data = self._create_with_languages(campaign, webhook_url, voice)
@@ -369,12 +391,7 @@ class BolnaClient:
                         backup["provider_config"].get("voice"), exc)
             voice = {**voice, "provider": backup["provider"], "provider_config": backup["provider_config"]}
             data = self._create_with_languages(campaign, webhook_url, voice)
-        agent_id = data.get("agent_id") or data.get("id")
-        if not agent_id:
-            raise BolnaError(f"Bolna did not return an agent_id: {data}")
-        self.add_extractions(agent_id)
-        self.log_stored_voice(agent_id, voice)
-        return agent_id
+        return data
 
     def log_stored_voice(self, agent_id: str, voice: dict | None) -> None:
         """Read the agent back and log the voice Bolna actually saved, next to the one that was asked for, so a
@@ -395,6 +412,11 @@ class BolnaClient:
             log.info("Bolna agent %s multilingual config: %s", agent_id,
                      f"saved, languages={sorted((saved_ml or {}).get('languages') or {})}" if saved_ml
                      else "NOT saved (Bolna ignored it)")
+        llm = ((tools.get("llm_agent") or {}).get("llm_config")) or {}
+        task_config = (tasks[0] or {}).get("task_config") or {}
+        log.info("Bolna agent %s saved llm provider=%s model=%s; background sound ambient_noise=%s track=%s",
+                 agent_id, llm.get("provider"), llm.get("model"), task_config.get("ambient_noise"),
+                 task_config.get("ambient_noise_track"))
         (log.info if not wanted or stored == wanted else log.warning)(
             "Bolna agent %s voice: asked for %s, Bolna saved provider=%s voice_id=%s voice=%s model=%s speed=%s",
             agent_id, wanted, synth.get("provider"), config.get("voice_id"), config.get("voice"), config.get("model"),
@@ -451,6 +473,9 @@ class BolnaClient:
                 llm_config = payload["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
                 llm_config.update(llm_model or {})
                 model = llm_config["model"]
+                if not getattr(self, "_ambient", True):
+                    for key in AMBIENT_KEYS:
+                        payload["agent_config"]["tasks"][0].get("task_config", {}).pop(key, None)
                 try:
                     data = self._request("POST", "/v2/agent", json=payload)
                     log.info("Bolna agent created: model=%s, multilingual config=%s, language switching=%s, "
@@ -466,7 +491,7 @@ class BolnaClient:
                     error = exc
                     log.warning("Bolna refused agent (model=%s, auto_language=%s, region_codes=%s): %s",
                                 model, auto_language, region, exc)
-            message = str(error).lower()
+            message = str(error).split(" returned ", 1)[-1].lower()  # Bolna's reply, not our "Bolna POST" prefix
             provider = llm_config.get("provider", "")
             if index < len(llms) - 1 and any(word in message for word in (model.lower(), provider,
                                                                           "model", "llm", "provider")):

@@ -96,17 +96,16 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   ones, and two example lines. Only the campaign language's guide is sent. The shared part is kept short on
   purpose (about 3-3.7 KB in all): short replies, one question at a time, complete sentences with no "...",
   fillers or deliberate hesitations (they made the voice choppy), listening and interruptions, the call flow and
-  the rules. A **How to sell** section makes the call a conversation, not a race: understand the
-  customer first (two or three questions, one at a time), explain the product properly (what it is, what it
-  does, how it helps, the two or three most relevant features with practical benefits and everyday examples, only
-  from the campaign details), connect benefits to their answers, check for questions, use a real offer or deadline
-  for "why now" (never invented), handle doubts patiently, suggest the next step only after they understand it and
-  show interest (at most twice), and end only when the conversation is complete. Replies: one or two sentences for
+  the rules. A **How to sell** section holds the common sales instructions every campaign gets (a friendly,
+  professional representative who understands needs before pitching, explains features, benefits and pricing,
+  handles objections without inventing anything, doesn't rush or pressure, guides interested customers to the next
+  step, plus the language-handling rules). Each customer's own business details and sales instructions follow it
+  and are kept as they wrote them. Replies: one or two sentences for
   questions, three to five short sentences when explaining; up to 300 tokens per reply. Voices speak at 0.9x
   (slightly slower); if Bolna refuses the speed, the same voice is used at normal speed. The agent's replies
-  are written by Google
-  `gemini-3.6-flash` (Bolna provider `google`, temperature 0.7, set in `app/bolna_agent_template.json`); if
-  Bolna refuses it, `gemini-3.5-flash-lite` is used (`FALLBACK_LLMS`).
+  are written by **Gemma 4** hosted by Bolna itself: `google/gemma-4-26B-A4B-it` with Bolna provider `bolna`
+  (temperature 0.7, set in `app/bolna_agent_template.json`; Bolna supplies the endpoint and key). If Bolna refuses
+  it, the same Gemma model through provider `google` is used (`FALLBACK_LLMS`).
 - **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an
   `insufficient_balance` / `provider_account_balance` termination, or a balance error from the call API), the lead
   goes back to the queue uncharged, calling pauses for every campaign, and the campaign page says calls will resume
@@ -122,11 +121,14 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   (`DEFAULT_GREETINGS`); the setup page shows it and warns when a typed line is in English letters for a
   non-English call. "Can you hear me?" check-ins are in the campaign language.
 - **Call handling** (`app/bolna_agent_template.json`): voicemail detection off (it hung up on real people),
-  no background "hmm"s, a customer's turn ends after a 0.5 s pause (English),
+  no background "hmm"s, a customer's turn ends after a 0.5 s pause (English), a quiet **call-centre background
+  sound** (`ambient_noise: true`, `ambient_noise_track: "call-center"`; Bolna's other tracks are `office-ambience`
+  and `coffee-shop`, and it has no volume setting; if Bolna refuses it the agent is created without it),
   hang up after 20 s of silence, calls up to 10 minutes.
 - **Language switching:** the call stays in the campaign language and switches only when the customer asks
-  ("Can you speak in Tamil?", "Hindi mein baat kijiye", "Telugu lo matladandi", "Kannadadalli maatadi"); if they
-  just speak another language, the agent understands them but keeps replying in the current one. After a switch
+  ("Can you speak in Tamil?", "Hindi mein baat kijiye", "Telugu lo matladandi", "Kannadadalli maatadi") or
+  clearly prefers another supported language; if the customer speaks in English, it replies in English, and a
+  single word or phrase in another language doesn't switch it. After a switch
   it carries on from the same point without greeting again, keeps everything said, and speaks the new language
   the everyday way (the essentials of each of the other four languages are in the prompt; the campaign language
   keeps its full guide). One Sarvam `saaras:v3` transcriber in auto-detect mode hears all five languages.

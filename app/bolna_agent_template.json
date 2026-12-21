@@ -12,9 +12,9 @@
             "agent_type": "simple_llm_agent",
             "agent_flow_type": "streaming",
             "llm_config": {
-              "provider": "google",
-              "family": "google",
-              "model": "gemini-3.6-flash",
+              "provider": "bolna",
+              "family": "bolna",
+              "model": "google/gemma-4-26B-A4B-it",
               "max_tokens": 300,
               "temperature": 0.7,
               "request_json": false
@@ -51,7 +51,8 @@
           "hangup_after_silence": 20,
           "call_terminate": 600,
           "voicemail": false,
-          "ambient_noise": false,
+          "ambient_noise": true,
+          "ambient_noise_track": "call-center",
           "backchanneling": false
         }
       }

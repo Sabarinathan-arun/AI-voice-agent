@@ -226,7 +226,7 @@ def test_backup_is_skipped_when_the_provider_is_not_enabled(settings):
     def handler(request: httpx.Request) -> httpx.Response:
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append((llm["provider"], llm["model"]))
-        return httpx.Response(400, json={"message": "Provider google is not enabled for your account"})
+        return httpx.Response(400, json={"message": "Provider bolna is not enabled for your account"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
     client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
@@ -234,14 +234,15 @@ def test_backup_is_skipped_when_the_provider_is_not_enabled(settings):
                 "language": "Tamil"}
     with pytest.raises(BolnaError, match="not enabled"):  # reported, so the campaign shows why it can't start
         client.create_agent(campaign, None, load_voices(settings.voices_path)[0])
-    assert {provider for provider, _ in models} == {"google"}
-    assert ("google", "gemini-3.5-flash-lite") not in models  # Google itself is off: its backup is skipped too
+    # Bolna's own Gemma is refused for the account, so the same Gemma through Google is tried next.
+    assert models[0] == ("bolna", "google/gemma-4-26B-A4B-it")
+    assert models[-1] == ("google", "google/gemma-4-26B-A4B-it")
 
 
 def test_template_ai_model(settings):
     template = json.load(open(settings.bolna_agent_template))
     llm = template["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
-    assert (llm["provider"], llm["model"]) == ("google", "gemini-3.6-flash")
+    assert (llm["provider"], llm["model"]) == ("bolna", "google/gemma-4-26B-A4B-it")
 
 
 def test_opening_line_and_check_in_are_in_the_call_language(settings):
@@ -556,7 +557,7 @@ def test_agent_knows_its_opening_line_was_already_said(settings):
 
 
 
-def test_flash_falls_back_to_gemini_flash_lite(settings):
+def test_bolna_gemma_falls_back_to_google_gemma(settings):
     from app.bolna import BolnaClient, load_voices
     models = []
 
@@ -565,8 +566,9 @@ def test_flash_falls_back_to_gemini_flash_lite(settings):
             return httpx.Response(201, json={"id": "x"})
         llm = json.loads(request.content)["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
         models.append(llm["model"])
-        if llm["model"] == "gemini-3.6-flash":
-            return httpx.Response(400, json={"message": "Model gemini-3.6-flash is not supported"})
+        models[-1] = (llm["provider"], llm["model"])
+        if llm["provider"] == "bolna":
+            return httpx.Response(400, json={"message": "Model google/gemma-4-26B-A4B-it is not supported"})
         return httpx.Response(200, json={"agent_id": "agent-3"})
 
     client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
@@ -574,8 +576,8 @@ def test_flash_falls_back_to_gemini_flash_lite(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-3"
-    assert models[0] == "gemini-3.6-flash" and models[-1] == "gemini-3.5-flash-lite"  # Flash, then Flash-Lite
-    assert set(models) == {"gemini-3.6-flash", "gemini-3.5-flash-lite"}
+    assert models[0] == ("bolna", "google/gemma-4-26B-A4B-it")  # Bolna's own Gemma first
+    assert models[-1] == ("google", "google/gemma-4-26B-A4B-it")  # then the same model through Google
 
 
 
@@ -608,12 +610,24 @@ def test_every_language_gets_the_sales_strategy():
     campaign = {"business_name": "A", "product_details": "p", "sales_instructions": "s"}
     for language in LANGUAGES:
         prompt = build_system_prompt({**campaign, "language": language}, "Kavya", True)
-        for rule in ("## How to sell", "not a race to the end", "Understand before you pitch",
-                     "two or three simple questions", "Explain the product properly before suggesting any next step",
-                     "practical benefit and a simple everyday", "Connect each benefit to their answers",
-                     "Does that make sense?", "Never invent urgency", "only after they understand the",
-                     "don't ask more than twice", "respect it", "clearly wants to end the call earlier"):
-            assert rule in prompt, (language, rule)
+        flat = " ".join(prompt.split())  # the common sales instructions, word for word
+        for rule in ("## How to sell (common to every campaign)",
+                     "You are a friendly, confident and professional sales representative.",
+                     "convert interested prospects into customers.",
+                     "understand the customer's needs before pitching.",
+                     "never invent information, features, prices or promises.",
+                     "Speak clearly at a moderate pace, avoid sounding robotic or overly scripted",
+                     "Do not rush the conversation, skip product explanations or immediately push for a demo.",
+                     "Do not pressure customers.", "such as a demo, enquiry or purchase.",
+                     "end the conversation professionally.",
+                     "Language handling: Always communicate in the language selected for the call.",
+                     "keeping English words, technical terms, product names and phrases in English.",
+                     "Do not unnecessarily translate English into Tamil.",
+                     "If the customer speaks in English, respond in English.",
+                     "only when the customer explicitly requests it or clearly prefers another supported language.",
+                     "clearly wants to end the call earlier"):
+            assert rule in flat, (language, rule)
+        assert "{{customer_details}}" in prompt and "## Sales instructions (follow these closely)\ns" in prompt
         assert "Explaining:" in GUIDES[language]  # how to explain, in that language's own way
         assert prompt.index("## How to sell") < prompt.index("## Call flow") < prompt.index("## About the business")
         assert "Then stop talking" not in prompt and "under 25 words" not in prompt  # what made calls rushed
@@ -660,10 +674,11 @@ def test_switching_instructions_for_every_language_pair():
     for start in LANGUAGES:
         prompt = build_system_prompt({**campaign, "language": start}, "Kavya", True, female=True)
         section = prompt[prompt.index("## Changing language during the call"):prompt.index("## Your language")]
-        for rule in (f"Stay in {start} unless the customer asks you to change", "Switch only when the customer asks",
+        for rule in (f"Stay in {start} unless the customer asks you to change", "Switch when the customer asks for another language",
+                     "clearly prefers one by speaking only in it", "If the customer speaks in English, respond in English",
                      "Can you speak in Tamil?", "Hindi mein baat kijiye", "Telugu lo matladandi",
                      "Kannadadalli maatadi", "switch straight away",
-                     "without asking you to change, understand them but keep replying in the current",
+                     "A single word or short phrase in another language is not a preference",
                      "carry on from exactly where you were", "Don't greet, introduce yourself or restart",
                      "Remember\n  everything already said", "until the customer asks for another one",
                      "same personality and sales\n  approach", "just as clearly", "common English words in English letters"):
@@ -725,3 +740,33 @@ def test_multilingual_config_is_dropped_if_bolna_refuses_it(settings, caplog):
     assert sent[0] is True and sent[-1] is False          # tried, refused, created without it
     assert "Bolna refused the multilingual config" in caplog.text
     assert "multilingual config: NOT saved" in caplog.text
+
+
+def test_call_centre_background_sound(settings):
+    payload = build_agent_payload(settings.bolna_agent_template, {"id": "abcdefgh123", "business_name": "A",
+                                  "product_details": "p", "sales_instructions": "s", "language": "Tamil"}, None, None)
+    task_config = payload["agent_config"]["tasks"][0]["task_config"]
+    assert task_config["ambient_noise"] is True and task_config["ambient_noise_track"] == "call-center"
+
+
+def test_refused_background_sound_is_dropped_not_fatal(settings):
+    from app.bolna import BolnaClient, load_voices
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={})
+        if request.url.path != "/v2/agent":
+            return httpx.Response(201, json={"id": "x"})
+        task_config = json.loads(request.content)["agent_config"]["tasks"][0]["task_config"]
+        sent.append(task_config.get("ambient_noise_track"))
+        if "ambient_noise_track" in task_config:
+            return httpx.Response(400, json={"message": "Invalid ambient_noise_track"})
+        return httpx.Response(200, json={"agent_id": "agent-a"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k"))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "Hindi"}
+    assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-a"
+    assert sent[0] == "call-center" and sent[-1] is None  # the voice and model stay; only the sound is dropped
