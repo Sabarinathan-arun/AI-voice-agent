@@ -76,7 +76,7 @@ def load_settings() -> Settings:
         razorpay_key_id=os.environ.get("RAZORPAY_KEY_ID", ""),
         razorpay_key_secret=os.environ.get("RAZORPAY_KEY_SECRET", ""),
         price_currency=os.environ.get("PRICE_CURRENCY", "inr").lower(),
-        price_per_minute_paise=_int("PRICE_PER_MINUTE_PAISE", 500),
+        price_per_minute_paise=_int("PRICE_PER_MINUTE_PAISE", 600),
         min_topup_paise=_int("MIN_TOPUP_PAISE", 10000),
         low_balance_paise=_int("LOW_BALANCE_PAISE", 2000),
         supabase_url=os.environ.get("SUPABASE_URL", "").strip().rstrip("/"),

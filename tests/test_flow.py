@@ -684,13 +684,13 @@ def test_call_latency_is_logged_as_numbers_only(caplog):
     assert "customer words" not in line
 
 
-def test_default_price_is_rs_5_per_minute_billed_per_second(monkeypatch):
+def test_default_price_is_rs_6_per_minute_billed_per_second(monkeypatch):
     from app.config import load_settings
     monkeypatch.delenv("PRICE_PER_MINUTE_PAISE", raising=False)
-    assert load_settings().price_per_minute_paise == 500  # Rs 5 per minute
-    assert call_cost_paise(0, 500) == 0  # unanswered: free
-    assert call_cost_paise(1, 500) == 9  # 1 second: 8.33 paise, rounded up
-    assert call_cost_paise(30, 500) == 250  # half a minute: Rs 2.50
-    assert call_cost_paise(60, 500) == 500  # one minute: Rs 5
-    assert call_cost_paise(90, 500) == 750  # 1.5 minutes: Rs 7.50
-    assert call_cost_paise(600, 500) == 5000  # ten minutes: Rs 50
+    assert load_settings().price_per_minute_paise == 600  # Rs 6 per minute
+    assert call_cost_paise(0, 600) == 0  # unanswered: free
+    assert call_cost_paise(1, 600) == 10  # 1 second: 10 paise
+    assert call_cost_paise(30, 600) == 300  # half a minute: Rs 3
+    assert call_cost_paise(60, 600) == 600  # one minute: Rs 6
+    assert call_cost_paise(90, 600) == 900  # 1.5 minutes: Rs 9
+    assert call_cost_paise(600, 600) == 6000  # ten minutes: Rs 60
