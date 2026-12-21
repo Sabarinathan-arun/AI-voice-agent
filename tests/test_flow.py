@@ -682,3 +682,15 @@ def test_call_latency_is_logged_as_numbers_only(caplog):
     line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("call latency"))
     assert "turns.0.llm=1.8" in line and "turns.0.synthesizer=2.9" in line and "first_audio_ms=5100" in line
     assert "customer words" not in line
+
+
+def test_default_price_is_rs_5_per_minute_billed_per_second(monkeypatch):
+    from app.config import load_settings
+    monkeypatch.delenv("PRICE_PER_MINUTE_PAISE", raising=False)
+    assert load_settings().price_per_minute_paise == 500  # Rs 5 per minute
+    assert call_cost_paise(0, 500) == 0  # unanswered: free
+    assert call_cost_paise(1, 500) == 9  # 1 second: 8.33 paise, rounded up
+    assert call_cost_paise(30, 500) == 250  # half a minute: Rs 2.50
+    assert call_cost_paise(60, 500) == 500  # one minute: Rs 5
+    assert call_cost_paise(90, 500) == 750  # 1.5 minutes: Rs 7.50
+    assert call_cost_paise(600, 500) == 5000  # ten minutes: Rs 50

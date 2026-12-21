@@ -742,11 +742,11 @@ def test_multilingual_config_is_dropped_if_bolna_refuses_it(settings, caplog):
     assert "multilingual config: NOT saved" in caplog.text
 
 
-def test_call_centre_background_sound(settings):
+def test_office_background_sound(settings):
     payload = build_agent_payload(settings.bolna_agent_template, {"id": "abcdefgh123", "business_name": "A",
                                   "product_details": "p", "sales_instructions": "s", "language": "Tamil"}, None, None)
     task_config = payload["agent_config"]["tasks"][0]["task_config"]
-    assert task_config["ambient_noise"] is True and task_config["ambient_noise_track"] == "call-center"
+    assert task_config["ambient_noise"] is True and task_config["ambient_noise_track"] == "office-ambience"
 
 
 def test_refused_background_sound_is_dropped_not_fatal(settings):
@@ -769,4 +769,4 @@ def test_refused_background_sound_is_dropped_not_fatal(settings):
     campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-a"
-    assert sent[0] == "call-center" and sent[-1] is None  # the voice and model stay; only the sound is dropped
+    assert sent[0] == "office-ambience" and sent[-1] is None  # the voice and model stay; only the sound is dropped

@@ -121,8 +121,8 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   (`DEFAULT_GREETINGS`); the setup page shows it and warns when a typed line is in English letters for a
   non-English call. "Can you hear me?" check-ins are in the campaign language.
 - **Call handling** (`app/bolna_agent_template.json`): voicemail detection off (it hung up on real people),
-  no background "hmm"s, a customer's turn ends after a 0.5 s pause (English), a quiet **call-centre background
-  sound** (`ambient_noise: true`, `ambient_noise_track: "call-center"`; Bolna's other tracks are `office-ambience`
+  no background "hmm"s, a customer's turn ends after a 0.5 s pause (English), a quiet **office background
+  sound** (`ambient_noise: true`, `ambient_noise_track: "office-ambience"`; Bolna's other tracks are `call-center`
   and `coffee-shop`, and it has no volume setting; if Bolna refuses it the agent is created without it),
   hang up after 20 s of silence, calls up to 10 minutes.
 - **Language switching:** the call stays in the campaign language and switches only when the customer asks

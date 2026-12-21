@@ -52,7 +52,7 @@
           "call_terminate": 600,
           "voicemail": false,
           "ambient_noise": true,
-          "ambient_noise_track": "call-center",
+          "ambient_noise_track": "office-ambience",
           "backchanneling": false
         }
       }

@@ -55,7 +55,7 @@ STILL_THERE = {
 # The template's model is Gemma 4 hosted by Bolna itself (provider "bolna"). If Bolna refuses it, the same Gemma
 # model served through Google is used instead (both are in Bolna's Value pack).
 FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "google/gemma-4-26B-A4B-it"},)
-# Call-centre background sound (Bolna task_config). If Bolna refuses it, the agent is created without it.
+# Office background sound (Bolna task_config). If Bolna refuses it, the agent is created without it.
 AMBIENT_KEYS = ("ambient_noise", "ambient_noise_track")
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
@@ -357,7 +357,7 @@ class BolnaClient:
             # Background sound is a nice-to-have: if Bolna refuses it, start the campaign without it.
             if " 400: " not in str(exc) or "ambient" not in str(exc).lower():
                 raise
-            log.warning("Bolna refused the call-centre background sound; creating the agent without it: %s", exc)
+            log.warning("Bolna refused the office background sound; creating the agent without it: %s", exc)
             self._ambient = False
             data = self._create_agent_with_voice(campaign, webhook_url, voice)
         agent_id = data.get("agent_id") or data.get("id")
