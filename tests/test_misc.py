@@ -770,3 +770,34 @@ def test_refused_background_sound_is_dropped_not_fatal(settings):
                 "language": "Hindi"}
     assert client.create_agent(campaign, None, load_voices(settings.voices_path)[0]) == "agent-a"
     assert sent[0] == "office-ambience" and sent[-1] is None  # the voice and model stay; only the sound is dropped
+
+
+def test_international_agent_uses_twilio_and_its_own_caller_number(settings):
+    from app.bolna import BolnaClient, load_voices
+    sent = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={})
+        body = json.loads(request.content)
+        if request.url.path == "/v2/agent":
+            tools = body["agent_config"]["tasks"][0]["tools_config"]
+            sent.setdefault("agents", []).append((tools["input"]["provider"], tools["output"]["provider"]))
+            return httpx.Response(200, json={"agent_id": f"agent-{len(sent['agents'])}"})
+        if request.url.path == "/call":
+            sent.setdefault("calls", []).append(body.get("from_phone_number"))
+            return httpx.Response(200, json={"execution_id": "e"})
+        return httpx.Response(201, json={"id": "x"})
+
+    client = BolnaClient(dataclasses.replace(settings, bolna_api_key="k", bolna_from_number="+918000000000"))
+    client._http = httpx.Client(base_url="https://api.bolna.ai", transport=httpx.MockTransport(handler))
+    campaign = {"id": "abcdefgh123", "business_name": "A", "product_details": "p", "sales_instructions": "s",
+                "language": "English"}
+    voice = load_voices(settings.voices_path)[0]
+    client.create_agent(campaign, None, voice)
+    client.create_agent(campaign, None, voice, telephony="twilio")
+    assert sent["agents"] == [("plivo", "plivo"), ("twilio", "twilio")]
+    client.start_call("agent-1", "+919876543210", {})               # India: BOLNA_FROM_NUMBER, as before
+    client.start_call("agent-2", "+12025550123", {}, from_number="")  # abroad: Bolna's default number
+    client.start_call("agent-2", "+447700900123", {}, from_number="+447700900000")
+    assert sent["calls"] == ["+918000000000", None, "+447700900000"]

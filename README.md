@@ -43,6 +43,8 @@ first; Razorpay's redirect back to `localhost` works from your own browser.
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `INTERNATIONAL_TELEPHONY` | empty | e.g. `twilio`: leads outside India (+91) are called through a second Bolna agent on this provider; +91 leads keep the Plivo agent. Empty: every lead on Plivo |
+| `INTERNATIONAL_FROM_NUMBER` | empty | Caller number for those calls (a Twilio number connected in Bolna); empty uses Bolna's default number |
 | `PRICE_PER_MINUTE_PAISE` | `600` | ₹6 per minute of answered calls, billed per second |
 | `MIN_TOPUP_PAISE` | `10000` | Smallest top-up, ₹100 |
 | `LOW_BALANCE_PAISE` | `2000` | Below ₹20: can't start, next lead not called |

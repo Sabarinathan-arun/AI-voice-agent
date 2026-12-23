@@ -57,6 +57,12 @@ STILL_THERE = {
 FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "google/gemma-4-26B-A4B-it"},)
 # Office background sound (Bolna task_config). If Bolna refuses it, the agent is created without it.
 AMBIENT_KEYS = ("ambient_noise", "ambient_noise_track")
+DOMESTIC_PREFIX = "+91"  # leads with this code always use the template's telephony (Plivo)
+
+
+def is_international(phone: str) -> bool:
+    """A lead outside India, which INTERNATIONAL_TELEPHONY routes through its own agent."""
+    return bool(phone) and not phone.startswith(DOMESTIC_PREFIX)
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
@@ -349,8 +355,11 @@ class BolnaClient:
             raise BolnaError(f"Bolna {method} {path} returned {resp.status_code}: {resp.text[:500]}")
         return resp.json() if resp.content else {}
 
-    def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None) -> str:
+    def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None,
+                     telephony: str | None = None) -> str:
+        """telephony: the agent's phone provider (e.g. "twilio") instead of the template's (Plivo)."""
         self._ambient = True
+        self._telephony = telephony
         try:
             data = self._create_agent_with_voice(campaign, webhook_url, voice)
         except BolnaError as exc:
@@ -473,6 +482,10 @@ class BolnaClient:
                 llm_config = payload["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
                 llm_config.update(llm_model or {})
                 model = llm_config["model"]
+                if getattr(self, "_telephony", None):
+                    tools = payload["agent_config"]["tasks"][0]["tools_config"]
+                    for io in ("input", "output"):
+                        tools.setdefault(io, {"format": "wav"})["provider"] = self._telephony
                 if not getattr(self, "_ambient", True):
                     for key in AMBIENT_KEYS:
                         payload["agent_config"]["tasks"][0].get("task_config", {}).pop(key, None)
@@ -504,10 +517,13 @@ class BolnaClient:
     def delete_agent(self, agent_id: str) -> None:
         self._request("DELETE", f"/v2/agent/{agent_id}")
 
-    def start_call(self, agent_id: str, phone: str, user_data: dict) -> str:
+    def start_call(self, agent_id: str, phone: str, user_data: dict, from_number: str | None = None) -> str:
+        """from_number: this call's caller number ("" = Bolna's default number for the destination); None uses
+        BOLNA_FROM_NUMBER, else Bolna's default number."""
         body = {"agent_id": agent_id, "recipient_phone_number": phone, "user_data": user_data}
-        if self.settings.bolna_from_number:
-            body["from_phone_number"] = self.settings.bolna_from_number
+        caller = self.settings.bolna_from_number if from_number is None else from_number
+        if caller:
+            body["from_phone_number"] = caller
         data = self._request("POST", "/call", json=body)
         execution_id = data.get("execution_id") or data.get("call_id")
         if not execution_id:

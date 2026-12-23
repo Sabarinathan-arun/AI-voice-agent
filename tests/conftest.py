@@ -14,16 +14,16 @@ class FakeBolna:
     def __init__(self):
         self.agents, self.deleted, self.calls, self.executions = [], [], [], {}
 
-    def create_agent(self, campaign, webhook_url, voice=None):
-        self.agents.append({**campaign, "_voice": voice})
-        return "agent-1"
+    def create_agent(self, campaign, webhook_url, voice=None, telephony=None):
+        self.agents.append({**campaign, "_voice": voice, "_telephony": telephony})
+        return f"agent-{telephony}" if telephony else "agent-1"
 
     def delete_agent(self, agent_id):
         self.deleted.append(agent_id)
 
     balance_low = False  # set True to make Bolna refuse calls for lack of balance
 
-    def start_call(self, agent_id, phone, user_data):
+    def start_call(self, agent_id, phone, user_data, from_number=None):
         if self.balance_low:
             from app.bolna import BolnaError
             raise BolnaError('Bolna POST /call returned 402: {"message": "Insufficient balance"}')

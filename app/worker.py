@@ -7,7 +7,7 @@ import re
 import threading
 from datetime import datetime, timedelta
 
-from .bolna import TERMINAL_STATUSES, BolnaError, call_user_data
+from .bolna import TERMINAL_STATUSES, BolnaError, call_user_data, is_international
 from .store import IN_FLIGHT, Store, iso, utcnow
 
 log = logging.getLogger(__name__)
@@ -349,9 +349,15 @@ class CampaignWorker:
             return
         self.store.update_lead(lead["id"], called_at=iso(now))
         try:
-            execution_id = self.bolna.start_call(
-                campaign["bolna_agent_id"], lead["phone"], call_user_data(campaign, lead)
-            )
+            if campaign.get("bolna_intl_agent_id") and is_international(lead["phone"]):
+                # outside India: the INTERNATIONAL_TELEPHONY agent (e.g. Twilio), from its own number if one is set
+                execution_id = self.bolna.start_call(
+                    campaign["bolna_intl_agent_id"], lead["phone"], call_user_data(campaign, lead),
+                    from_number=self.settings.international_from_number)  # never the Indian BOLNA_FROM_NUMBER
+            else:
+                execution_id = self.bolna.start_call(
+                    campaign["bolna_agent_id"], lead["phone"], call_user_data(campaign, lead)
+                )
         except BolnaError as exc:
             if BALANCE_PROBLEM.search(str(exc)):
                 self.pause_for_balance(campaign, lead, now, str(exc))

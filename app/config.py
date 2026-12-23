@@ -42,6 +42,10 @@ class Settings:
     bolna_api_key: str
     bolna_api_base: str
     bolna_from_number: str
+    # Leads outside India (+91) called through this telephony provider, e.g. "twilio", with a second Bolna agent.
+    # Empty: every lead uses the template's provider (Plivo), as before.
+    international_telephony: str
+    international_from_number: str
     bolna_agent_template: str
     voices_path: str
 
@@ -84,6 +88,8 @@ def load_settings() -> Settings:
         bolna_api_key=os.environ.get("BOLNA_API_KEY", ""),
         bolna_api_base=os.environ.get("BOLNA_API_BASE", "https://api.bolna.ai").rstrip("/"),
         bolna_from_number=os.environ.get("BOLNA_FROM_NUMBER", ""),
+        international_telephony=os.environ.get("INTERNATIONAL_TELEPHONY", "").strip().lower(),
+        international_from_number=os.environ.get("INTERNATIONAL_FROM_NUMBER", "").strip(),
         bolna_agent_template=template,
         voices_path=voices,
         max_leads_per_campaign=_int("MAX_LEADS_PER_CAMPAIGN", 500),

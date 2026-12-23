@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, field_validator
 
 from .accounts import Accounts
-from .bolna import LANGUAGES, BolnaError, default_greeting, load_voices, make_bolna_client
+from .bolna import LANGUAGES, BolnaError, default_greeting, is_international, load_voices, make_bolna_client
 from .config import Settings, load_settings
 from .export import build_results_workbook
 from .extract import make_extractor
@@ -156,7 +156,8 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
         done = sum(1 for l in leads if l["outcome"] or l["status"] == "skipped")
         booked = sum(1 for l in leads if l.get("callback_time"))
         usage = accounts.campaign_usage(campaign["id"])
-        public = {k: v for k, v in campaign.items() if k not in ("bolna_agent_id", "last_activity", "user_id")}
+        public = {k: v for k, v in campaign.items()
+                  if k not in ("bolna_agent_id", "bolna_intl_agent_id", "last_activity", "user_id")}
         return {
             "campaign": public,
             "stats": {"total": len(leads), "done": done, "by_outcome": counts, "booked": booked,
@@ -386,13 +387,33 @@ def create_app(settings: Settings | None = None, bolna=None, payments=None, auth
             raise HTTPException(409, "This campaign is already starting.")
         campaign["spoken_names"] = spoken_names(campaign)
         store.update_campaign(campaign_id, spoken_names=campaign["spoken_names"])
+        intl_agent_id = None
         try:
             agent_id = bolna.create_agent(campaign, webhook_url, voice)
         except (BolnaError, OSError, ValueError) as exc:
             store.transition_campaign(campaign_id, "starting", "setup")
             log.exception("agent creation failed")
             raise HTTPException(502, f"Could not create the voice agent: {exc}")
-        store.update_campaign(campaign_id, bolna_agent_id=agent_id, voice=voice["id"], status="running",
+        if settings.international_telephony and any(is_international(l["phone"])
+                                                    for l in store.get_leads(campaign_id)):
+            # Leads outside India go through a second agent on INTERNATIONAL_TELEPHONY (e.g. Twilio); +91 leads
+            # keep the agent above, unchanged.
+            try:
+                intl_agent_id = bolna.create_agent(campaign, webhook_url, voice,
+                                                   telephony=settings.international_telephony)
+            except (BolnaError, OSError, ValueError) as exc:
+                try:
+                    bolna.delete_agent(agent_id)
+                except BolnaError:
+                    log.warning("could not delete Bolna agent %s", agent_id)
+                store.transition_campaign(campaign_id, "starting", "setup")
+                log.exception("international agent creation failed")
+                raise HTTPException(502, f"Could not create the {settings.international_telephony} voice agent "
+                                         f"for the leads outside India: {exc}")
+            log.info("campaign %s: leads outside India use %s agent %s", campaign_id,
+                     settings.international_telephony, intl_agent_id)
+        store.update_campaign(campaign_id, bolna_agent_id=agent_id, bolna_intl_agent_id=intl_agent_id,
+                              voice=voice["id"], status="running",
                               started_at=iso(utcnow()))
         worker.wake()
         return serialize(store.get_campaign(campaign_id))
