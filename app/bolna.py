@@ -57,6 +57,10 @@ STILL_THERE = {
 FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "google/gemma-4-26B-A4B-it"},)
 # Office background sound (Bolna task_config). If Bolna refuses it, the agent is created without it.
 AMBIENT_KEYS = ("ambient_noise", "ambient_noise_track")
+# Mid-call backups for the AI model (Bolna's llm_config "fallbacks"): if a reply fails before it is spoken (an
+# outage, a rate limit, "permission denied" as Bolna's own Gemma gave on Twilio calls), that turn and the rest of the
+# call move to the next model instead of the call ending. If Bolna refuses the list, the agent is made without it.
+RUNTIME_LLM_FALLBACKS = ({"provider": "openai", "model": "gpt-4o-mini"},)  # Bolna refuses "google" as a fallback
 DOMESTIC_PREFIX = "+91"  # leads with this code always use the template's telephony (Plivo)
 
 
@@ -360,8 +364,16 @@ class BolnaClient:
         """telephony: the agent's phone provider (e.g. "twilio") instead of the template's (Plivo)."""
         self._ambient = True
         self._telephony = telephony
+        self._runtime_fallbacks = True
         try:
-            data = self._create_agent_with_voice(campaign, webhook_url, voice)
+            try:
+                data = self._create_agent_with_voice(campaign, webhook_url, voice)
+            except BolnaError as exc:
+                if " 400: " not in str(exc) or "fallback" not in str(exc).lower():
+                    raise
+                log.warning("Bolna refused the backup AI models; creating the agent without them: %s", exc)
+                self._runtime_fallbacks = False
+                data = self._create_agent_with_voice(campaign, webhook_url, voice)
         except BolnaError as exc:
             # Background sound is a nice-to-have: if Bolna refuses it, start the campaign without it.
             if " 400: " not in str(exc) or "ambient" not in str(exc).lower():
@@ -382,7 +394,8 @@ class BolnaClient:
                 data = self._create_with_languages(campaign, webhook_url, voice)
             except BolnaError as exc:
                 # A refused speaking speed: keep the same voice at its normal speed before trying the backup voice.
-                if " 400: " not in str(exc) or "speed" not in (voice or {}).get("provider_config", {}):
+                if (" 400: " not in str(exc) or "speed" not in (voice or {}).get("provider_config", {})
+                        or "fallback" in str(exc).lower()):
                     raise
                 log.warning("Bolna refused speed %s for voice %s; using normal speed: %s",
                             voice["provider_config"]["speed"], voice["provider_config"].get("voice"), exc)
@@ -482,6 +495,12 @@ class BolnaClient:
                 llm_config = payload["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
                 llm_config.update(llm_model or {})
                 model = llm_config["model"]
+                backups = [f for f in RUNTIME_LLM_FALLBACKS
+                           if (f["provider"], f["model"]) != (llm_config.get("provider"), model)]
+                if getattr(self, "_runtime_fallbacks", True) and backups:
+                    llm_config["fallbacks"] = backups
+                else:
+                    llm_config.pop("fallbacks", None)
                 if getattr(self, "_telephony", None):
                     tools = payload["agent_config"]["tasks"][0]["tools_config"]
                     for io in ("input", "output"):
@@ -499,8 +518,8 @@ class BolnaClient:
                              "region (ta-IN)" if region else "plain (ta)")
                     return data
                 except BolnaError as exc:
-                    if " 400: " not in str(exc):
-                        raise
+                    if " 400: " not in str(exc) or "fallback" in str(exc).split(" returned ", 1)[-1].lower():
+                        raise  # a refused backup list goes straight back to create_agent, which drops it
                     error = exc
                     log.warning("Bolna refused agent (model=%s, auto_language=%s, region_codes=%s): %s",
                                 model, auto_language, region, exc)

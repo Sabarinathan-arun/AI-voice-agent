@@ -107,7 +107,9 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   (slightly slower); if Bolna refuses the speed, the same voice is used at normal speed. The agent's replies
   are written by **Gemma 4** hosted by Bolna itself: `google/gemma-4-26B-A4B-it` with Bolna provider `bolna`
   (temperature 0.7, set in `app/bolna_agent_template.json`; Bolna supplies the endpoint and key). If Bolna refuses
-  it, the same Gemma model through provider `google` is used (`FALLBACK_LLMS`).
+  it, the same Gemma model through provider `google` is used (`FALLBACK_LLMS`). During a call, if a reply fails before it's spoken (for
+  example "LLM service (bolna) permission denied", seen on Twilio calls), Bolna moves the call to `gpt-4o-mini`
+  (`RUNTIME_LLM_FALLBACKS`, sent as `llm_config.fallbacks`; Bolna doesn't accept `google` there).
 - **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an
   `insufficient_balance` / `provider_account_balance` termination, or a balance error from the call API), the lead
   goes back to the queue uncharged, calling pauses for every campaign, and the campaign page says calls will resume
