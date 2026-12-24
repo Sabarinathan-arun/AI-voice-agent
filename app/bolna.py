@@ -57,16 +57,6 @@ STILL_THERE = {
 FALLBACK_LLMS = ({"provider": "google", "family": "google", "model": "google/gemma-4-26B-A4B-it"},)
 # Office background sound (Bolna task_config). If Bolna refuses it, the agent is created without it.
 AMBIENT_KEYS = ("ambient_noise", "ambient_noise_track")
-# Mid-call backups for the AI model (Bolna's llm_config "fallbacks"): if a reply fails before it is spoken (an
-# outage, a rate limit, "permission denied" as Bolna's own Gemma gave on Twilio calls), that turn and the rest of the
-# call move to the next model instead of the call ending. If Bolna refuses the list, the agent is made without it.
-RUNTIME_LLM_FALLBACKS = ({"provider": "openai", "model": "gpt-4o-mini"},)  # Bolna refuses "google" as a fallback
-DOMESTIC_PREFIX = "+91"  # leads with this code always use the template's telephony (Plivo)
-
-
-def is_international(phone: str) -> bool:
-    """A lead outside India, which INTERNATIONAL_TELEPHONY routes through its own agent."""
-    return bool(phone) and not phone.startswith(DOMESTIC_PREFIX)
 
 # Bolna "Extractions": after each call Bolna answers these questions from the transcript and returns them in the
 # execution's extracted_data as {category: {name: {"subjective": text, "objective": option, "confidence": ...}}}.
@@ -359,21 +349,10 @@ class BolnaClient:
             raise BolnaError(f"Bolna {method} {path} returned {resp.status_code}: {resp.text[:500]}")
         return resp.json() if resp.content else {}
 
-    def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None,
-                     telephony: str | None = None) -> str:
-        """telephony: the agent's phone provider (e.g. "twilio") instead of the template's (Plivo)."""
+    def create_agent(self, campaign: dict, webhook_url: str | None, voice: dict | None = None) -> str:
         self._ambient = True
-        self._telephony = telephony
-        self._runtime_fallbacks = True
         try:
-            try:
-                data = self._create_agent_with_voice(campaign, webhook_url, voice)
-            except BolnaError as exc:
-                if " 400: " not in str(exc) or "fallback" not in str(exc).lower():
-                    raise
-                log.warning("Bolna refused the backup AI models; creating the agent without them: %s", exc)
-                self._runtime_fallbacks = False
-                data = self._create_agent_with_voice(campaign, webhook_url, voice)
+            data = self._create_agent_with_voice(campaign, webhook_url, voice)
         except BolnaError as exc:
             # Background sound is a nice-to-have: if Bolna refuses it, start the campaign without it.
             if " 400: " not in str(exc) or "ambient" not in str(exc).lower():
@@ -394,8 +373,7 @@ class BolnaClient:
                 data = self._create_with_languages(campaign, webhook_url, voice)
             except BolnaError as exc:
                 # A refused speaking speed: keep the same voice at its normal speed before trying the backup voice.
-                if (" 400: " not in str(exc) or "speed" not in (voice or {}).get("provider_config", {})
-                        or "fallback" in str(exc).lower()):
+                if " 400: " not in str(exc) or "speed" not in (voice or {}).get("provider_config", {}):
                     raise
                 log.warning("Bolna refused speed %s for voice %s; using normal speed: %s",
                             voice["provider_config"]["speed"], voice["provider_config"].get("voice"), exc)
@@ -495,16 +473,6 @@ class BolnaClient:
                 llm_config = payload["agent_config"]["tasks"][0]["tools_config"]["llm_agent"]["llm_config"]
                 llm_config.update(llm_model or {})
                 model = llm_config["model"]
-                backups = [f for f in RUNTIME_LLM_FALLBACKS
-                           if (f["provider"], f["model"]) != (llm_config.get("provider"), model)]
-                if getattr(self, "_runtime_fallbacks", True) and backups:
-                    llm_config["fallbacks"] = backups
-                else:
-                    llm_config.pop("fallbacks", None)
-                if getattr(self, "_telephony", None):
-                    tools = payload["agent_config"]["tasks"][0]["tools_config"]
-                    for io in ("input", "output"):
-                        tools.setdefault(io, {"format": "wav"})["provider"] = self._telephony
                 if not getattr(self, "_ambient", True):
                     for key in AMBIENT_KEYS:
                         payload["agent_config"]["tasks"][0].get("task_config", {}).pop(key, None)
@@ -518,8 +486,8 @@ class BolnaClient:
                              "region (ta-IN)" if region else "plain (ta)")
                     return data
                 except BolnaError as exc:
-                    if " 400: " not in str(exc) or "fallback" in str(exc).split(" returned ", 1)[-1].lower():
-                        raise  # a refused backup list goes straight back to create_agent, which drops it
+                    if " 400: " not in str(exc):
+                        raise
                     error = exc
                     log.warning("Bolna refused agent (model=%s, auto_language=%s, region_codes=%s): %s",
                                 model, auto_language, region, exc)
@@ -536,13 +504,10 @@ class BolnaClient:
     def delete_agent(self, agent_id: str) -> None:
         self._request("DELETE", f"/v2/agent/{agent_id}")
 
-    def start_call(self, agent_id: str, phone: str, user_data: dict, from_number: str | None = None) -> str:
-        """from_number: this call's caller number ("" = Bolna's default number for the destination); None uses
-        BOLNA_FROM_NUMBER, else Bolna's default number."""
+    def start_call(self, agent_id: str, phone: str, user_data: dict) -> str:
         body = {"agent_id": agent_id, "recipient_phone_number": phone, "user_data": user_data}
-        caller = self.settings.bolna_from_number if from_number is None else from_number
-        if caller:
-            body["from_phone_number"] = caller
+        if self.settings.bolna_from_number:
+            body["from_phone_number"] = self.settings.bolna_from_number
         data = self._request("POST", "/call", json=body)
         execution_id = data.get("execution_id") or data.get("call_id")
         if not execution_id:

@@ -25,7 +25,6 @@ NEW_CAMPAIGN = {
     "spoken_names": {},       # {name: how the voice should be given it}, filled when calling starts
     "detail_fields": [],      # extra Excel columns: [{"key": "city", "label": "City"}, ...]
     "bolna_agent_id": None,
-    "bolna_intl_agent_id": None,  # second agent for leads outside India, when INTERNATIONAL_TELEPHONY is set
     "low_balance": False,     # calling paused until the wallet is topped up
     "provider_paused": False, # calling paused because the calling service (Bolna) is out of balance
     "started_at": None,
@@ -135,8 +134,7 @@ class Store:
         with self.db.tx() as db:
             rows = db.execute("SELECT data FROM campaigns WHERE finished_at IS NOT NULL AND finished_at < ?",
                               (cutoff,)).fetchall()
-        return [agent for row in rows for key in ("bolna_agent_id", "bolna_intl_agent_id")
-                if (agent := json.loads(row["data"]).get(key))]
+        return [agent for row in rows if (agent := json.loads(row["data"]).get("bolna_agent_id"))]
 
     def purge_expired(self, now: datetime, retention: timedelta) -> int:
         """Permanently delete campaigns (and their leads) past the retention period. Running ones are kept."""
@@ -207,8 +205,7 @@ class Store:
             rows = db.execute("SELECT l.*, c.data AS campaign_data FROM leads l JOIN campaigns c ON c.id = l.campaign_id "
                               "WHERE l.execution_id IS NULL AND l.status IN ('dialing', 'timed_out')").fetchall()
         for row in rows:
-            data = json.loads(row.pop("campaign_data"))
-            if agent_id not in (data.get("bolna_agent_id"), data.get("bolna_intl_agent_id")):
+            if json.loads(row.pop("campaign_data")).get("bolna_agent_id") != agent_id:
                 continue
             lead = _lead(row)
             if re.sub(r"\D", "", lead.get("phone") or "") == digits:

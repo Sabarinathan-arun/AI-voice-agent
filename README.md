@@ -43,8 +43,6 @@ first; Razorpay's redirect back to `localhost` works from your own browser.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `INTERNATIONAL_TELEPHONY` | empty | e.g. `twilio`: leads outside India (+91) are called through a second Bolna agent on this provider; +91 leads keep the Plivo agent. Empty: every lead on Plivo |
-| `INTERNATIONAL_FROM_NUMBER` | empty | Caller number for those calls (a Twilio number connected in Bolna); empty uses Bolna's default number |
 | `PRICE_PER_MINUTE_PAISE` | `600` | ₹6 per minute of answered calls, billed per second |
 | `MIN_TOPUP_PAISE` | `10000` | Smallest top-up, ₹100 |
 | `LOW_BALANCE_PAISE` | `2000` | Below ₹20: can't start, next lead not called |
@@ -107,9 +105,7 @@ log's `voice: asked for ..., Bolna saved ...` line shows the voice each campaign
   (slightly slower); if Bolna refuses the speed, the same voice is used at normal speed. The agent's replies
   are written by **Gemma 4** hosted by Bolna itself: `google/gemma-4-26B-A4B-it` with Bolna provider `bolna`
   (temperature 0.7, set in `app/bolna_agent_template.json`; Bolna supplies the endpoint and key). If Bolna refuses
-  it, the same Gemma model through provider `google` is used (`FALLBACK_LLMS`). During a call, if a reply fails before it's spoken (for
-  example "LLM service (bolna) permission denied", seen on Twilio calls), Bolna moves the call to `gpt-4o-mini`
-  (`RUNTIME_LLM_FALLBACKS`, sent as `llm_config.fallbacks`; Bolna doesn't accept `google` there).
+  it, the same Gemma model through provider `google` is used (`FALLBACK_LLMS`).
 - **Bolna balance runs out:** when Bolna refuses a call for lack of balance (its `balance-low` status, an
   `insufficient_balance` / `provider_account_balance` termination, or a balance error from the call API), the lead
   goes back to the queue uncharged, calling pauses for every campaign, and the campaign page says calls will resume
